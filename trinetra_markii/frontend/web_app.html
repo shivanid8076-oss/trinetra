@@ -1,0 +1,2910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TRINETRA AEGIS III — Command Center</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;500;700;900&family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════════
+   TRINETRA AEGIS III — REDESIGNED COMMAND CENTER
+   Aesthetic: Tactical Glassmorphism + Neon Inferno
+   ═══════════════════════════════════════════════════════════ */
+:root {
+  --void:#04050a;
+  --void2:#060810;
+  --void3:#08090f;
+  --ember:#ff2d00;
+  --ember2:#ff5500;
+  --ember3:#ff8800;
+  --nova:#00c8ff;
+  --nova2:#0088cc;
+  --nova3:#004466;
+  --acid:#39ff14;
+  --acid2:#22cc00;
+  --plasma:#b400ff;
+  --gold:#ffc400;
+  --ice:#a0e8ff;
+  --glass:rgba(255,255,255,.03);
+  --glass2:rgba(255,255,255,.06);
+  --glass3:rgba(255,255,255,.09);
+  --rim:rgba(0,200,255,.12);
+  --rim2:rgba(0,200,255,.22);
+  --rim-fire:rgba(255,45,0,.2);
+  --txt:#b8d8e8;
+  --txt2:#6a9db5;
+  --txt3:#304a58;
+  --font-display:'Orbitron',sans-serif;
+  --font-ui:'Rajdhani',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --r:10px;
+  --r2:16px;
+}
+
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html{font-size:14px;height:100%}
+body{
+  font-family:var(--font-ui);background:var(--void);color:var(--txt);
+  height:100vh;overflow:hidden;cursor:none;
+}
+
+/* ── CURSOR ── */
+#cursor{
+  position:fixed;width:16px;height:16px;pointer-events:none;z-index:99999;
+  border:1.5px solid var(--nova);border-radius:50%;
+  transform:translate(-50%,-50%);
+  transition:transform .08s,width .1s,height .1s,border-color .1s;
+  mix-blend-mode:screen;
+}
+#cursor::after{
+  content:'';position:absolute;inset:50%;transform:translate(-50%,-50%);
+  width:3px;height:3px;background:var(--nova);border-radius:50%;
+  box-shadow:0 0 6px var(--nova);
+}
+body:has(button:hover) #cursor,body:has(.nav-item:hover) #cursor{
+  width:28px;height:28px;border-color:var(--ember);
+}
+#cursor-trail{
+  position:fixed;width:6px;height:6px;border-radius:50%;
+  background:var(--nova);pointer-events:none;z-index:99998;
+  opacity:.3;transform:translate(-50%,-50%);
+  transition:left .12s ease,top .12s ease;
+}
+
+/* ── SCANLINES + NOISE ── */
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9990;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.03) 2px,rgba(0,0,0,.03) 4px);
+}
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9989;opacity:.018;
+  background:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:200px 200px;
+}
+
+/* ── AMBIENT BG ── */
+.ambient{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background:
+    radial-gradient(ellipse 1200px 700px at 0% 0%,rgba(255,45,0,.04) 0%,transparent 60%),
+    radial-gradient(ellipse 900px 600px at 100% 100%,rgba(0,200,255,.04) 0%,transparent 60%),
+    radial-gradient(ellipse 500px 400px at 50% 50%,rgba(180,0,255,.02) 0%,transparent 70%);
+}
+.grid-bg{
+  position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(0,200,255,.025) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,200,255,.025) 1px,transparent 1px);
+  background-size:48px 48px;
+  mask-image:radial-gradient(ellipse 80% 80% at 50% 50%,black 0%,transparent 100%);
+}
+
+/* ══════════════════════════════════════════════
+   BOOT SCREEN
+   ══════════════════════════════════════════════ */
+#boot{
+  position:fixed;inset:0;z-index:99999;background:var(--void);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;
+}
+.boot-logo{
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+}
+.boot-tri{
+  width:80px;height:80px;
+  border:2px solid var(--ember);
+  clip-path:polygon(50% 0%,100% 100%,0% 100%);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;
+  animation:bootSpin 3s ease-out forwards;
+}
+@keyframes bootSpin{from{transform:rotate(0deg) scale(.3);opacity:0}to{transform:rotate(360deg) scale(1);opacity:1}}
+.boot-title{
+  font-family:var(--font-display);font-size:2rem;font-weight:900;letter-spacing:.3em;
+  background:linear-gradient(90deg,var(--ember),var(--ember3),var(--gold));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.boot-sub{font-family:var(--font-mono);font-size:.6rem;letter-spacing:.4em;color:var(--nova);text-transform:uppercase}
+#bootLog{
+  width:560px;max-height:240px;overflow:hidden;background:rgba(0,0,0,.6);
+  border:1px solid rgba(0,200,255,.15);border-radius:8px;padding:12px;
+  font-family:var(--font-mono);font-size:.68rem;line-height:1.8;
+}
+#bootLog div{animation:fadeIn .2s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}
+.boot-bar-wrap{width:560px}
+.boot-bar-track{height:2px;background:rgba(255,255,255,.05);border-radius:2px;overflow:hidden}
+.boot-bar-fill{height:100%;background:linear-gradient(90deg,var(--ember),var(--nova));transition:width .15s ease;border-radius:2px}
+#bootBar{width:0%}
+
+/* ══════════════════════════════════════════════
+   TOPBAR
+   ══════════════════════════════════════════════ */
+.topbar{
+  position:fixed;top:0;left:0;right:0;height:52px;z-index:1000;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px 0 14px;
+  background:rgba(4,5,10,.94);
+  border-bottom:1px solid var(--rim);
+  backdrop-filter:blur(24px);
+}
+.tb-left{display:flex;align-items:center;gap:12px}
+.logo-wrap{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo-hex{
+  width:32px;height:32px;background:linear-gradient(135deg,var(--ember),var(--ember3));
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;font-size:.8rem;
+  animation:hexPulse 3s ease-in-out infinite;
+}
+@keyframes hexPulse{0%,100%{box-shadow:0 0 0 0 rgba(255,45,0,0)}50%{box-shadow:0 0 0 6px rgba(255,45,0,.1)}}
+.logo-text{
+  font-family:var(--font-display);font-size:.9rem;font-weight:700;letter-spacing:.2em;
+  background:linear-gradient(90deg,var(--ember2),var(--ember3));
+  -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;
+}
+.logo-ver{font-family:var(--font-mono);font-size:.52rem;letter-spacing:.2em;color:var(--txt3);display:block;margin-top:-2px}
+.divider-v{width:1px;height:28px;background:var(--rim);margin:0 4px}
+.tb-kpis{display:flex;align-items:center;gap:0}
+.kpi-pill{
+  display:flex;align-items:center;gap:7px;padding:6px 14px;
+  border-right:1px solid var(--rim);
+}
+.kpi-pill:first-child{border-left:1px solid var(--rim)}
+.kp-val{font-family:var(--font-display);font-size:1.1rem;font-weight:700;line-height:1}
+.kp-lbl{font-family:var(--font-mono);font-size:.48rem;letter-spacing:.16em;color:var(--txt3);text-transform:uppercase;white-space:nowrap}
+.tb-right{display:flex;align-items:center;gap:8px}
+.tb-field{
+  background:rgba(0,0,0,.5);border:1px solid var(--rim);color:var(--nova);
+  font-family:var(--font-mono);padding:5px 9px;border-radius:6px;
+  font-size:.68rem;outline:none;transition:.15s;
+}
+.tb-field:focus{border-color:var(--nova);box-shadow:0 0 0 2px rgba(0,200,255,.08)}
+.api-key-field{width:120px;-webkit-text-security:disc}
+.status-pill{
+  display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:.62rem;
+  padding:4px 10px;border-radius:20px;
+  border:1px solid rgba(57,255,20,.2);background:rgba(57,255,20,.04);color:var(--acid);
+}
+.status-pill .dot{
+  width:5px;height:5px;border-radius:50%;background:var(--acid);
+  animation:blink 1.4s ease-in-out infinite;
+}
+.status-pill.off{border-color:rgba(255,45,0,.2);background:rgba(255,45,0,.04);color:var(--ember)}
+.status-pill.off .dot{background:var(--ember)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.15}}
+
+/* ── FIRE BANNER ── */
+#fireBanner{
+  position:fixed;top:0;left:0;right:0;z-index:9995;
+  padding:7px 0;text-align:center;
+  font-family:var(--font-display);font-size:.7rem;font-weight:700;letter-spacing:.25em;
+  color:#fff;display:none;
+  background:linear-gradient(90deg,var(--ember),var(--ember2),var(--gold),var(--ember2),var(--ember));
+  background-size:400% 100%;animation:bannerScroll 2s linear infinite;
+  box-shadow:0 0 40px rgba(255,45,0,.5);
+}
+#fireBanner.show{display:block}
+@keyframes bannerScroll{0%{background-position:0%}100%{background-position:400%}}
+
+/* ══════════════════════════════════════════════
+   SHELL LAYOUT
+   ══════════════════════════════════════════════ */
+.shell{
+  display:grid;
+  grid-template-columns:52px 196px 1fr 268px;
+  grid-template-rows:52px 1fr;
+  height:100vh;overflow:hidden;position:relative;z-index:1;
+}
+
+/* ── ICON RAIL ── */
+.icon-rail{
+  grid-column:1;grid-row:2;
+  background:rgba(4,5,10,.97);border-right:1px solid var(--rim);
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:8px 0;overflow:hidden;
+}
+.ir-item{
+  width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+  border-radius:8px;cursor:pointer;font-size:1rem;transition:.15s;
+  position:relative;color:var(--txt3);
+}
+.ir-item:hover{background:var(--glass2);color:var(--nova)}
+.ir-item.active{background:var(--glass3);color:var(--nova)}
+.ir-item.active::before{
+  content:'';position:absolute;left:0;top:25%;bottom:25%;
+  width:2px;background:var(--nova);border-radius:0 2px 2px 0;
+  box-shadow:0 0 8px var(--nova);
+}
+.ir-sep{width:24px;height:1px;background:var(--rim);margin:3px 0}
+.ir-badge{
+  position:absolute;top:4px;right:4px;width:13px;height:13px;
+  background:var(--ember);border-radius:50%;font-size:.48rem;
+  display:flex;align-items:center;justify-content:center;color:#fff;
+  font-family:var(--font-mono);font-weight:700;
+}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  grid-column:2;grid-row:2;
+  background:rgba(4,5,10,.94);border-right:1px solid var(--rim);
+  display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;
+}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-track{background:transparent}
+.sidebar::-webkit-scrollbar-thumb{background:var(--rim);border-radius:2px}
+.nav-section{
+  font-family:var(--font-mono);font-size:.5rem;letter-spacing:.22em;color:var(--txt3);
+  padding:12px 14px 4px;text-transform:uppercase;
+}
+.nav-item{
+  display:flex;align-items:center;gap:9px;padding:8px 14px;
+  cursor:pointer;font-family:var(--font-ui);font-size:.82rem;font-weight:600;
+  letter-spacing:.04em;color:var(--txt2);transition:.12s;
+  border-left:2px solid transparent;user-select:none;
+  position:relative;
+}
+.nav-item:hover{background:var(--glass);color:var(--nova)}
+.nav-item.active{
+  background:linear-gradient(90deg,rgba(0,200,255,.06),transparent);
+  color:var(--nova);border-left-color:var(--nova);
+}
+.nav-item.active::after{
+  content:'';position:absolute;right:0;top:20%;bottom:20%;
+  width:1px;background:rgba(0,200,255,.3);
+}
+.nav-item .ni{font-size:.85rem;width:18px;text-align:center;flex-shrink:0}
+.nav-badge{
+  margin-left:auto;font-size:.52rem;padding:1px 5px;
+  border-radius:99px;background:rgba(255,45,0,.15);
+  color:var(--ember);font-family:var(--font-mono);
+}
+.sidebar-node{
+  margin:5px 10px;padding:9px 11px;
+  background:var(--glass);border:1px solid var(--rim);
+  border-radius:var(--r);cursor:pointer;transition:.15s;
+}
+.sidebar-node:hover{border-color:var(--rim2);background:var(--glass2)}
+.sidebar-node.fire-node{
+  border-color:var(--rim-fire);
+  animation:nodePulse 1.6s ease-in-out infinite;
+}
+@keyframes nodePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,45,0,0)}50%{box-shadow:0 0 14px rgba(255,45,0,.3)}}
+.sn-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+.sn-id{font-family:var(--font-display);font-size:.68rem;color:var(--nova);font-weight:700;letter-spacing:.05em}
+.sn-bars{display:flex;flex-direction:column;gap:3px;margin-top:3px}
+.sn-bar-row{display:flex;align-items:center;gap:5px;font-size:.58rem;color:var(--txt3);font-family:var(--font-mono)}
+.sn-bar-row span:first-child{width:14px;text-align:center}
+.sn-bar-track{flex:1;height:2px;background:rgba(255,255,255,.05);border-radius:1px;overflow:hidden}
+.sn-bar-fill{height:100%;border-radius:1px;transition:width .5s ease}
+
+/* ── CONTENT ── */
+.content{
+  grid-column:3;grid-row:2;
+  overflow-y:auto;overflow-x:hidden;
+  background:var(--void2);padding:14px;position:relative;
+}
+.content::-webkit-scrollbar{width:4px}
+.content::-webkit-scrollbar-thumb{background:var(--rim);border-radius:2px}
+.view{display:none}
+.view.active{display:block}
+
+/* ── RIGHT PANEL ── */
+.rpanel{
+  grid-column:4;grid-row:2;
+  background:rgba(4,5,10,.94);border-left:1px solid var(--rim);
+  display:flex;flex-direction:column;overflow-y:auto;
+}
+.rpanel::-webkit-scrollbar{width:3px}
+.rpanel::-webkit-scrollbar-thumb{background:var(--rim);border-radius:2px}
+.rps{border-bottom:1px solid var(--rim);padding:11px 13px}
+.rpt{
+  font-family:var(--font-mono);font-size:.52rem;letter-spacing:.2em;
+  color:var(--txt3);text-transform:uppercase;margin-bottom:7px;
+  display:flex;align-items:center;gap:6px;
+}
+.rpt::after{content:'';flex:1;height:1px;background:var(--rim)}
+
+/* ══════════════════════════════════════════════
+   CARD SYSTEM
+   ══════════════════════════════════════════════ */
+.card{
+  background:rgba(6,8,16,.8);
+  border:1px solid var(--rim);
+  border-radius:var(--r2);
+  padding:14px;margin-bottom:10px;
+  transition:border-color .2s,box-shadow .2s;
+  position:relative;overflow:hidden;
+  backdrop-filter:blur(8px);
+}
+.card::before{
+  content:'';position:absolute;top:0;left:10%;right:10%;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(0,200,255,.2),transparent);
+}
+.card:hover{border-color:var(--rim2);box-shadow:0 0 20px rgba(0,200,255,.06)}
+.card.fire-card{
+  border-color:rgba(255,45,0,.35);
+  animation:fireCard 1.6s ease-in-out infinite;
+}
+.card.fire-card::before{background:linear-gradient(90deg,transparent,rgba(255,45,0,.25),transparent)}
+@keyframes fireCard{0%,100%{box-shadow:0 0 0 0 rgba(255,45,0,0)}50%{box-shadow:0 0 24px rgba(255,45,0,.3)}}
+.card-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.card-title{
+  font-family:var(--font-display);font-size:.78rem;font-weight:700;
+  letter-spacing:.08em;color:var(--ice);
+}
+.card-sub{
+  font-family:var(--font-mono);font-size:.58rem;font-weight:700;
+  color:var(--txt2);letter-spacing:.14em;text-transform:uppercase;
+  margin-bottom:8px;display:flex;align-items:center;gap:8px;
+}
+.card-sub::after{content:'';flex:1;height:1px;background:var(--rim)}
+
+/* ══════════════════════════════════════════════
+   SENSOR GRID — REIMAGINED
+   ══════════════════════════════════════════════ */
+.sgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.sitem{
+  background:rgba(0,0,0,.4);
+  border:1px solid var(--rim);
+  border-radius:8px;padding:8px;text-align:center;
+  position:relative;overflow:hidden;transition:border-color .2s;
+}
+.sitem:hover{border-color:var(--rim2)}
+.sitem::before{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--nova),transparent);
+  opacity:0;transition:opacity .2s;transform:scaleX(.5);
+}
+.sitem:hover::before{opacity:1;transform:scaleX(1)}
+.sitem .sl{
+  font-family:var(--font-mono);font-size:.52rem;letter-spacing:.1em;
+  color:var(--txt3);text-transform:uppercase;margin-bottom:3px;
+}
+.sitem .sv{
+  font-family:var(--font-display);font-size:1rem;font-weight:700;
+  margin:2px 0;line-height:1.1;
+}
+.sitem .su{font-size:.52rem;color:var(--txt3);font-family:var(--font-mono)}
+
+/* ══════════════════════════════════════════════
+   BADGES + BUTTONS
+   ══════════════════════════════════════════════ */
+.badge{
+  display:inline-flex;align-items:center;gap:3px;
+  font-family:var(--font-mono);font-size:.54rem;font-weight:700;
+  padding:2px 7px;border-radius:4px;letter-spacing:.06em;text-transform:uppercase;
+}
+.bd-fire{background:rgba(255,45,0,.1);color:var(--ember);border:1px solid rgba(255,45,0,.2)}
+.bd-ok{background:rgba(57,255,20,.06);color:var(--acid);border:1px solid rgba(57,255,20,.15)}
+.bd-warn{background:rgba(255,196,0,.07);color:var(--gold);border:1px solid rgba(255,196,0,.15)}
+.bd-info{background:rgba(0,200,255,.07);color:var(--nova);border:1px solid rgba(0,200,255,.15)}
+.bd-off{background:rgba(255,45,0,.07);color:#ff4466;border:1px solid rgba(255,45,0,.15)}
+.bd-purple{background:rgba(180,0,255,.08);color:var(--plasma);border:1px solid rgba(180,0,255,.18)}
+
+.btn{
+  display:inline-flex;align-items:center;gap:5px;cursor:pointer;
+  border:none;border-radius:7px;padding:8px 13px;
+  font-family:var(--font-ui);font-size:.76rem;font-weight:700;letter-spacing:.05em;
+  transition:.12s;text-transform:uppercase;user-select:none;white-space:nowrap;
+}
+.btn:active{transform:scale(.95)}
+.btn-fire{
+  background:linear-gradient(135deg,var(--ember),var(--ember2));
+  color:#fff;box-shadow:0 2px 12px rgba(255,45,0,.25);
+}
+.btn-fire:hover{filter:brightness(1.15);box-shadow:0 4px 20px rgba(255,45,0,.5)}
+.btn-nova{
+  background:rgba(0,200,255,.1);color:var(--nova);
+  border:1px solid rgba(0,200,255,.2);
+}
+.btn-nova:hover{background:rgba(0,200,255,.18);border-color:var(--nova)}
+.btn-ghost{
+  background:rgba(255,255,255,.03);color:var(--txt2);
+  border:1px solid rgba(255,255,255,.07);
+}
+.btn-ghost:hover{background:rgba(255,255,255,.07);color:var(--txt)}
+.btn-danger{
+  background:rgba(255,45,0,.1);color:var(--ember);
+  border:1px solid rgba(255,45,0,.2);
+}
+.btn-danger:hover{background:rgba(255,45,0,.22)}
+.btn-acid{background:linear-gradient(135deg,#22cc00,var(--acid));color:#001a00}
+.btn-acid:hover{filter:brightness(1.1)}
+.btn-plasma{
+  background:rgba(180,0,255,.1);color:var(--plasma);
+  border:1px solid rgba(180,0,255,.2);
+}
+.btn-sm{padding:5px 9px;font-size:.68rem}
+.btn-xs{padding:3px 7px;font-size:.62rem}
+.cr{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+
+/* ══════════════════════════════════════════════
+   GRIDS
+   ══════════════════════════════════════════════ */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+
+/* ══════════════════════════════════════════════
+   PROGRESS BARS — GLASSMORPHIC
+   ══════════════════════════════════════════════ */
+.pw{margin:4px 0}
+.pl{
+  display:flex;justify-content:space-between;
+  font-size:.62rem;color:var(--txt2);margin-bottom:3px;
+  font-family:var(--font-mono);
+}
+.pb{height:3px;background:rgba(255,255,255,.04);border-radius:2px;overflow:hidden}
+.pf{height:100%;border-radius:2px;transition:width .6s cubic-bezier(.4,0,.2,1)}
+
+/* ══════════════════════════════════════════════
+   RISK STRIP
+   ══════════════════════════════════════════════ */
+.risk-strip{
+  height:6px;border-radius:3px;overflow:hidden;margin:4px 0;position:relative;
+  background:linear-gradient(90deg,var(--acid),var(--gold),var(--ember));
+}
+.risk-cursor{
+  position:absolute;top:-3px;width:12px;height:12px;
+  background:#fff;border-radius:50%;transform:translateX(-50%);
+  box-shadow:0 0 8px rgba(255,255,255,.5);
+  transition:left .5s ease;
+}
+
+/* ══════════════════════════════════════════════
+   LOG
+   ══════════════════════════════════════════════ */
+.log{max-height:200px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+.log::-webkit-scrollbar{width:2px}
+.log::-webkit-scrollbar-thumb{background:var(--rim)}
+.li{
+  font-size:.65rem;padding:5px 9px;border-radius:5px;
+  border-left:2px solid var(--nova);
+  background:rgba(0,0,0,.3);color:var(--txt);
+  font-family:var(--font-mono);line-height:1.5;
+}
+.li.fire{border-left-color:var(--ember);background:rgba(255,45,0,.04);color:#ffcca8}
+.li.warn{border-left-color:var(--gold);background:rgba(255,196,0,.03)}
+.li.ok{border-left-color:var(--acid);background:rgba(57,255,20,.02)}
+.li.info{border-left-color:var(--plasma);background:rgba(180,0,255,.03)}
+
+/* ══════════════════════════════════════════════
+   CHART WRAPPERS
+   ══════════════════════════════════════════════ */
+.cw{position:relative;height:155px}
+.cw-sm{position:relative;height:105px}
+
+/* ══════════════════════════════════════════════
+   LED ROW
+   ══════════════════════════════════════════════ */
+.led-row{
+  display:flex;align-items:center;gap:7px;
+  font-family:var(--font-mono);font-size:.64rem;color:var(--txt2);
+  padding:3px 0;
+}
+.led{
+  width:7px;height:7px;border-radius:50%;flex-shrink:0;
+  background:rgba(255,255,255,.08);
+}
+.led-on-g{background:var(--acid);box-shadow:0 0 7px var(--acid)}
+.led-on-r{background:var(--ember);box-shadow:0 0 7px var(--ember)}
+.led-on-a{background:var(--gold);box-shadow:0 0 7px var(--gold)}
+.led-on-c{background:var(--nova);box-shadow:0 0 7px var(--nova)}
+.led-off{background:rgba(255,255,255,.08)}
+
+/* ══════════════════════════════════════════════
+   D-PAD
+   ══════════════════════════════════════════════ */
+.dpad{display:grid;grid-template-columns:repeat(3,52px);gap:5px;margin:10px auto;width:fit-content}
+.dbtn{
+  width:52px;height:52px;display:flex;align-items:center;justify-content:center;
+  background:rgba(0,200,255,.06);border:1px solid rgba(0,200,255,.15);
+  border-radius:10px;cursor:pointer;font-size:1.1rem;transition:.1s;user-select:none;
+}
+.dbtn:hover{background:rgba(0,200,255,.15);border-color:var(--nova);box-shadow:0 0 12px rgba(0,200,255,.2)}
+.dbtn:active{transform:scale(.9);background:rgba(0,200,255,.25)}
+.dbtn.empty{visibility:hidden}
+.dbtn.dcenter{background:rgba(255,45,0,.07);border-color:rgba(255,45,0,.2)}
+.dbtn.dcenter:hover{background:rgba(255,45,0,.2)}
+.dbtn.dactive{background:rgba(0,200,255,.3);border-color:var(--nova);box-shadow:0 0 20px rgba(0,200,255,.4)}
+
+/* ══════════════════════════════════════════════
+   NOZZLE ARC
+   ══════════════════════════════════════════════ */
+.nozzle-arc{
+  width:140px;height:72px;border-radius:70px 70px 0 0;
+  border:1.5px solid var(--rim2);border-bottom:none;
+  position:relative;margin:10px auto;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 100%,rgba(0,200,255,.06) 0%,transparent 70%);
+}
+.nozzle-needle{
+  position:absolute;bottom:0;left:50%;width:2px;height:62px;
+  background:linear-gradient(180deg,var(--ember),var(--ember2));
+  transform-origin:bottom center;transform:translateX(-50%);
+  transition:transform .3s cubic-bezier(.4,0,.2,1);border-radius:2px;
+  box-shadow:0 0 10px rgba(255,45,0,.6);
+}
+.nozzle-val{text-align:center;font-family:var(--font-display);font-size:.72rem;color:var(--gold)}
+
+/* ══════════════════════════════════════════════
+   MAP
+   ══════════════════════════════════════════════ */
+#map{height:360px;border-radius:var(--r);overflow:hidden}
+.leaflet-container{background:#010810}
+
+/* ══════════════════════════════════════════════
+   TERMINAL
+   ══════════════════════════════════════════════ */
+.terminal{
+  background:#000;border:1px solid rgba(0,200,255,.12);border-radius:8px;
+  height:280px;overflow-y:auto;padding:10px 12px;
+  font-family:var(--font-mono);font-size:.67rem;color:#00ff66;line-height:1.75;
+  position:relative;
+}
+.terminal::-webkit-scrollbar{width:3px}
+.terminal::-webkit-scrollbar-thumb{background:var(--rim)}
+.terminal::before{
+  content:'';position:absolute;inset:0;pointer-events:none;border-radius:8px;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,.04) 2px,rgba(0,0,0,.04) 3px);
+}
+.t-ok{color:#00ff66}.t-err{color:#ff4466}.t-info{color:#00c8ff}.t-warn{color:#ffc400}
+.t-prompt{color:#00c8ff;font-weight:700}
+.t-cmd{color:#b8d8e8}
+.term-in{
+  background:transparent;border:none;outline:none;color:#00ff66;
+  font-family:var(--font-mono);font-size:.67rem;width:calc(100% - 100px);caret-color:#00ff66;
+}
+
+/* ══════════════════════════════════════════════
+   TWIN CANVAS
+   ══════════════════════════════════════════════ */
+.twin-canvas{
+  height:260px;border-radius:var(--r);
+  background:radial-gradient(ellipse 80% 80% at 50% 50%,rgba(0,200,255,.04) 0%,transparent 70%),#000;
+  border:1px solid var(--rim);
+  display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:hidden;
+}
+.twin-grid{
+  position:absolute;inset:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,200,255,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(0,200,255,.04) 1px,transparent 1px);
+  background-size:32px 32px;
+}
+.twin-robot{position:relative;z-index:2;text-align:center}
+.robot-icon{font-size:2.2rem;animation:robotFloat 3s ease-in-out infinite}
+@keyframes robotFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+
+/* ══════════════════════════════════════════════
+   BATTERY DISPLAY
+   ══════════════════════════════════════════════ */
+.batt-shell{
+  width:160px;height:28px;border:2px solid var(--rim2);border-radius:5px;
+  position:relative;overflow:hidden;background:rgba(0,0,0,.4);
+}
+.batt-shell::after{
+  content:'';position:absolute;right:-7px;top:6px;width:5px;height:14px;
+  background:var(--rim);border-radius:0 3px 3px 0;
+}
+.batt-fill{
+  height:100%;border-radius:3px;transition:width .8s ease,background .4s;
+  position:relative;overflow:hidden;
+}
+.batt-fill::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(90deg,rgba(255,255,255,.12),rgba(255,255,255,.04));
+}
+.batt-txt{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:var(--font-display);font-size:.72rem;font-weight:700;color:#fff;
+  text-shadow:0 1px 3px rgba(0,0,0,.8);
+}
+
+/* ══════════════════════════════════════════════
+   VOICE BUTTON
+   ══════════════════════════════════════════════ */
+.voice-btn{
+  width:80px;height:80px;border-radius:50%;
+  background:rgba(0,200,255,.08);border:2px solid rgba(0,200,255,.25);
+  display:flex;align-items:center;justify-content:center;
+  font-size:2rem;cursor:pointer;transition:.2s;margin:14px auto;
+}
+.voice-btn:hover{background:rgba(0,200,255,.15);border-color:var(--nova)}
+.voice-btn.recording{
+  background:rgba(255,45,0,.15);border-color:var(--ember);
+  animation:voicePulse 1s ease-in-out infinite;
+}
+@keyframes voicePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,45,0,0)}50%{box-shadow:0 0 0 12px rgba(255,45,0,.15)}}
+.voice-text{text-align:center;font-family:var(--font-mono);font-size:.7rem;color:var(--txt2)}
+
+/* ══════════════════════════════════════════════
+   SWARM + FORMATION
+   ══════════════════════════════════════════════ */
+.swarm-node{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:8px 10px;border-radius:7px;
+  background:var(--glass);border:1px solid var(--rim);
+  margin-bottom:5px;cursor:pointer;transition:.12s;
+}
+.swarm-node:hover{border-color:var(--rim2);background:var(--glass2)}
+.swarm-role{
+  font-family:var(--font-mono);font-size:.56rem;padding:2px 7px;
+  border-radius:4px;text-transform:uppercase;letter-spacing:.08em;
+}
+.role-LEADER{background:rgba(255,196,0,.12);color:var(--gold);border:1px solid rgba(255,196,0,.2)}
+.role-FLANKER{background:rgba(0,200,255,.08);color:var(--nova);border:1px solid rgba(0,200,255,.15)}
+.role-SUPPORT{background:rgba(57,255,20,.06);color:var(--acid);border:1px solid rgba(57,255,20,.12)}
+
+/* ══════════════════════════════════════════════
+   PREDICTION BARS
+   ══════════════════════════════════════════════ */
+.pred-bar{display:flex;align-items:center;gap:6px;margin:5px 0}
+.pred-bar-label{font-family:var(--font-mono);font-size:.6rem;color:var(--txt3);width:34px;text-align:right}
+.pred-bar-track{flex:1;height:16px;background:rgba(255,255,255,.04);border-radius:4px;overflow:hidden}
+.pred-bar-fill{
+  height:100%;display:flex;align-items:center;justify-content:flex-end;
+  padding-right:6px;font-size:.58rem;color:#fff;font-family:var(--font-mono);font-weight:700;
+  transition:width .6s ease;border-radius:4px;min-width:30px;
+}
+
+/* ══════════════════════════════════════════════
+   INCIDENT DOT
+   ══════════════════════════════════════════════ */
+.inc-sev-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+
+/* ══════════════════════════════════════════════
+   SPINNER
+   ══════════════════════════════════════════════ */
+.spin{
+  display:inline-block;width:12px;height:12px;border-radius:50%;
+  border:2px solid rgba(0,200,255,.2);border-top-color:var(--nova);
+  animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── FORM ELEMENTS ── */
+input,select,textarea{
+  background:rgba(0,0,0,.5);border:1px solid var(--rim);
+  color:var(--nova);font-family:var(--font-mono);
+  padding:6px 10px;border-radius:7px;font-size:.72rem;outline:none;
+  transition:.15s;width:100%;
+}
+input:focus,select:focus,textarea:focus{border-color:var(--nova);box-shadow:0 0 0 2px rgba(0,200,255,.08)}
+textarea{resize:vertical;min-height:80px;color:var(--txt)}
+select option{background:#060810;color:var(--txt)}
+.lbl{display:block;font-family:var(--font-mono);font-size:.56rem;letter-spacing:.12em;color:var(--txt3);text-transform:uppercase;margin-bottom:4px}
+.lidar-canvas-wrap{border-radius:8px;overflow:hidden;background:#000}
+
+/* ══════════════════════════════════════════════
+   FIRE ALERT OVERVIEW PANEL
+   ══════════════════════════════════════════════ */
+.fire-alert-panel{
+  background:linear-gradient(135deg,rgba(255,45,0,.08),rgba(255,136,0,.06));
+  border:1px solid rgba(255,45,0,.3);border-radius:var(--r2);
+  padding:14px;margin-bottom:10px;
+  animation:fireCard 1.6s ease-in-out infinite;
+}
+
+/* ══════════════════════════════════════════════
+   STAT CHIP (Topbar KPIs)
+   ══════════════════════════════════════════════ */
+.stat-chip{
+  display:flex;flex-direction:column;align-items:center;
+  padding:4px 14px;border-right:1px solid var(--rim);
+}
+.stat-chip:first-child{border-left:1px solid var(--rim)}
+
+/* ══════════════════════════════════════════════
+   RESPONSIVE scrollbars
+   ══════════════════════════════════════════════ */
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--rim);border-radius:2px}
+::-webkit-scrollbar-thumb:hover{background:var(--rim2)}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-trail"></div>
+
+<!-- AMBIENT -->
+<div class="ambient"></div>
+<div class="grid-bg"></div>
+
+<!-- FIRE BANNER -->
+<div id="fireBanner">🔥 FIRE DETECTED — ACTIVATE SUPPRESSION NOW</div>
+
+<!-- BOOT SCREEN -->
+<div id="boot">
+  <div class="boot-logo">
+    <div class="boot-tri">🔥</div>
+    <div class="boot-title">TRINETRA AEGIS III</div>
+    <div class="boot-sub">Autonomous Fire Suppression · IIT Kanpur · MkIII-Enhanced-4.0.0</div>
+  </div>
+  <div class="boot-bar-wrap">
+    <div style="font-family:var(--font-mono);font-size:.58rem;letter-spacing:.18em;color:var(--txt3);margin-bottom:6px;text-transform:uppercase">System Initialization</div>
+    <div class="boot-bar-track"><div class="boot-bar-fill" id="bootBar"></div></div>
+  </div>
+  <div id="bootLog"></div>
+</div>
+
+<!-- SHELL -->
+<div class="shell">
+
+<!-- TOPBAR -->
+<header class="topbar" style="grid-column:1/-1;grid-row:1">
+  <div class="tb-left">
+    <div class="logo-wrap">
+      <div class="logo-hex">🔥</div>
+      <div>
+        <span class="logo-text">TRINETRA</span>
+        <span class="logo-ver">AEGIS III · v4.0.0</span>
+      </div>
+    </div>
+    <div class="divider-v"></div>
+    <div class="tb-kpis">
+      <div class="kpi-pill"><div><div class="kp-val" id="kOnline" style="color:var(--acid)">0</div><div class="kp-lbl">Online</div></div></div>
+      <div class="kpi-pill"><div><div class="kp-val" id="kFire" style="color:var(--ember)">0</div><div class="kp-lbl">Alerts</div></div></div>
+      <div class="kpi-pill"><div><div class="kp-val" id="kPumps" style="color:var(--nova)">0</div><div class="kp-lbl">Pumps</div></div></div>
+      <div class="kpi-pill"><div><div class="kp-val" id="kAlerts" style="color:var(--gold)">0</div><div class="kp-lbl">24h Events</div></div></div>
+      <div class="kpi-pill"><div><div class="kp-val" id="kIncidents" style="color:var(--plasma)">0</div><div class="kp-lbl">Incidents</div></div></div>
+    </div>
+  </div>
+  <div class="tb-right">
+    <input class="tb-field" id="apiUrl" value="http://localhost:5000/api" placeholder="API URL" style="width:200px"/>
+    <input class="tb-field api-key-field" id="apiKey" placeholder="API Key"/>
+    <div class="status-pill off" id="statusBadge"><span class="dot"></span><span id="statusTxt">OFFLINE</span></div>
+  </div>
+</header>
+
+<!-- ICON RAIL -->
+<nav class="icon-rail" style="margin-top:52px">
+  <div class="ir-item active" onclick="nav('overview',0,this)" title="Overview">⬡</div>
+  <div class="ir-item" onclick="nav('fleet',1,this)" title="Fleet">🤖</div>
+  <div class="ir-item" onclick="nav('twin',2,this)" title="Digital Twin">🔷</div>
+  <div class="ir-item" onclick="nav('camera',3,this)" title="Camera">📷</div>
+  <div class="ir-item" onclick="nav('lidar',4,this)" title="LIDAR">📡</div>
+  <div class="ir-item" onclick="nav('map',5,this)" title="Map">🗺</div>
+  <div class="ir-sep"></div>
+  <div class="ir-item" onclick="nav('drive',6,this)" title="Drive">🕹</div>
+  <div class="ir-item" onclick="nav('swarm',7,this)" title="Swarm">🐝</div>
+  <div class="ir-item" onclick="nav('voice',8,this)" title="Voice">🎙</div>
+  <div class="ir-item" onclick="nav('suppression',9,this)" title="Pump">💧</div>
+  <div class="ir-sep"></div>
+  <div class="ir-item" onclick="nav('predict',10,this)" title="AI">🧠</div>
+  <div class="ir-item" onclick="nav('charts',11,this)" title="Charts">📈</div>
+  <div class="ir-item" onclick="nav('incidents',12,this)" title="Incidents"><span class="ir-badge" id="incBadge">0</span>🚨</div>
+  <div class="ir-item" onclick="nav('alerts',13,this)" title="Alerts">🔔</div>
+  <div class="ir-sep"></div>
+  <div class="ir-item" onclick="nav('terminal',14,this)" title="Terminal">⌨</div>
+  <div class="ir-item" onclick="nav('battery',15,this)" title="Power">🔋</div>
+  <div class="ir-item" onclick="nav('firmware',16,this)" title="Firmware">💾</div>
+</nav>
+
+<!-- SIDEBAR -->
+<aside class="sidebar" style="margin-top:52px">
+  <div class="nav-section">Navigation</div>
+  <div class="nav-item active" onclick="nav('overview',0)"><span class="ni">⬡</span>Overview</div>
+  <div class="nav-item" onclick="nav('fleet',1)"><span class="ni">🤖</span>Robot Fleet</div>
+  <div class="nav-item" onclick="nav('twin',2)"><span class="ni">🔷</span>Digital Twin</div>
+  <div class="nav-item" onclick="nav('camera',3)"><span class="ni">📷</span>Camera / YOLO</div>
+  <div class="nav-item" onclick="nav('lidar',4)"><span class="ni">📡</span>LIDAR Radar</div>
+  <div class="nav-item" onclick="nav('map',5)"><span class="ni">🗺</span>Tactical Map</div>
+  <div class="nav-section">Control</div>
+  <div class="nav-item" onclick="nav('drive',6)"><span class="ni">🕹</span>Drive Control</div>
+  <div class="nav-item" onclick="nav('swarm',7)"><span class="ni">🐝</span>Swarm Intel</div>
+  <div class="nav-item" onclick="nav('voice',8)"><span class="ni">🎙</span>Voice Command</div>
+  <div class="nav-item" onclick="nav('suppression',9)"><span class="ni">💧</span>Suppression</div>
+  <div class="nav-section">Intelligence</div>
+  <div class="nav-item" onclick="nav('predict',10)"><span class="ni">🧠</span>AI Prediction</div>
+  <div class="nav-item" onclick="nav('charts',11)"><span class="ni">📈</span>Sensor Trends</div>
+  <div class="nav-item" onclick="nav('incidents',12)"><span class="ni">🚨</span>Incidents<span class="nav-badge" id="incNavBadge">0</span></div>
+  <div class="nav-item" onclick="nav('alerts',13)"><span class="ni">🔔</span>Alert Log</div>
+  <div class="nav-section">System</div>
+  <div class="nav-item" onclick="nav('terminal',14)"><span class="ni">⌨</span>Terminal</div>
+  <div class="nav-item" onclick="nav('battery',15)"><span class="ni">🔋</span>Power Monitor</div>
+  <div class="nav-item" onclick="nav('firmware',16)"><span class="ni">💾</span>Firmware</div>
+  <div class="nav-section" style="margin-top:6px">Live Nodes</div>
+  <div id="sidebarNodes" style="padding:0 0 8px"></div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="content" style="margin-top:52px">
+
+<!-- OVERVIEW -->
+<div id="v-overview" class="view active">
+  <div class="g2">
+    <div>
+      <div id="nodeCards"><div class="card"><div style="color:var(--txt3);font-size:.8rem">⏳ Waiting for robot telemetry…</div></div></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-sub">🎯 Fleet Fire Confidence</div>
+        <div id="confOverview" style="color:var(--txt2);font-size:.78rem">No data.</div>
+      </div>
+      <div class="card">
+        <div class="card-sub">📋 System Log</div>
+        <div class="log" id="sysLog"><div class="li ok">MkIII system ready — polling API…</div></div>
+      </div>
+      <div class="card">
+        <div class="card-sub">🔴 Live SSE Stream</div>
+        <div style="display:flex;align-items:center;gap:8px;font-family:var(--font-mono);font-size:.68rem">
+          <span class="led led-off" id="sseLed"></span>
+          <span id="sseStatus" style="color:var(--txt3)">Disconnected</span>
+          <button class="btn btn-nova btn-xs" onclick="connectSSE()" style="margin-left:auto">Connect</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FLEET -->
+<div id="v-fleet" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Robot Nodes</span><button class="btn btn-nova btn-sm" onclick="loadNodes()">↻ Refresh</button></div>
+      <div id="fleetList" style="color:var(--txt2);font-size:.78rem">Loading…</div>
+    </div>
+    <div class="card">
+      <div class="card-sub">📊 Node Analytics</div>
+      <div id="nodeAnalytics" style="color:var(--txt2);font-size:.78rem">Select a node.</div>
+    </div>
+  </div>
+</div>
+
+<!-- DIGITAL TWIN -->
+<div id="v-twin" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">🔷 Digital Twin — Live 3D Robot</span><span id="twinNodeBadge" class="badge bd-info">AEGIS-01</span></div>
+      <div class="twin-canvas" id="twinCanvas">
+        <div class="twin-grid"></div>
+        <div class="twin-robot">
+          <div class="robot-icon" id="twinRobotIcon">🤖</div>
+          <div style="font-family:var(--font-display);font-size:.68rem;color:var(--nova);margin-top:8px;letter-spacing:.1em" id="twinState">PATROL</div>
+        </div>
+        <canvas id="twinRing" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas>
+      </div>
+      <div class="g4" style="margin-top:10px">
+        <div class="sitem"><div class="sl">Speed</div><div class="sv" id="twSpeed" style="color:var(--nova)">0</div><div class="su">cm/s</div></div>
+        <div class="sitem"><div class="sl">Heading</div><div class="sv" id="twHead" style="color:var(--gold)">N</div><div class="su">dir</div></div>
+        <div class="sitem"><div class="sl">Obstacle</div><div class="sv" id="twObs" style="color:var(--acid)">CLR</div><div class="su">lidar</div></div>
+        <div class="sitem"><div class="sl">Nozzle</div><div class="sv" id="twNoz" style="color:var(--ember)">90°</div><div class="su">angle</div></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-sub">🔧 Component Status</div>
+        <div id="twinComponents" style="display:flex;flex-direction:column;gap:4px;font-family:var(--font-mono);font-size:.66rem"></div>
+      </div>
+      <div class="card">
+        <div class="card-sub">📊 Real-time Telemetry</div>
+        <div class="cw-sm"><canvas id="chartTwin"></canvas></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CAMERA -->
+<div id="v-camera" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-sub">📷 YOLO Fire & Smoke Detection</div>
+      <div class="cr">
+        <select id="vidSrc" style="width:120px"><option value="webcam">Webcam</option><option value="upload">Upload</option></select>
+        <input id="vidFile" type="file" accept="video/*,image/*" style="display:none"/>
+        <input type="number" id="vidConf" value="0.4" min="0.1" max="0.99" step="0.05" style="width:68px" title="Confidence"/>
+        <button class="btn btn-fire btn-sm" onclick="startVid()">▶ Start</button>
+        <button class="btn btn-ghost btn-sm" onclick="stopVid()">■ Stop</button>
+        <button class="btn btn-nova btn-sm" onclick="snapFrame()">📸</button>
+      </div>
+      <div style="position:relative;border-radius:8px;overflow:hidden">
+        <canvas id="videoCanvas" width="640" height="360" style="width:100%;display:block;background:#000;border-radius:8px;border:1px solid var(--rim)"></canvas>
+        <div id="fireBadge" style="position:absolute;top:8px;right:8px;background:rgba(255,45,0,.88);color:#fff;font-size:.65rem;padding:3px 9px;border-radius:5px;font-family:var(--font-mono);font-weight:700;display:none;animation:blink .7s infinite">🔥 FIRE</div>
+        <div id="camOverlay" style="position:absolute;bottom:8px;left:8px;font-family:var(--font-mono);font-size:.6rem;color:#0f8;background:rgba(0,0,0,.65);padding:3px 8px;border-radius:4px">Idle</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-sub">🎞 Detection Feed</div>
+      <div class="log" id="detLog" style="max-height:260px"><div class="li">Ready.</div></div>
+      <div style="margin-top:8px;font-size:.68rem;color:var(--txt2);font-family:var(--font-mono)">
+        Total: <b id="detTotal">0</b> &nbsp; Fire/Smoke: <b id="detFire" style="color:var(--ember)">0</b> &nbsp; FPS: <b id="fpsCount">0</b>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LIDAR -->
+<div id="v-lidar" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">📡 LIDAR Sweep Radar</span><span id="lidarDistBig" class="badge bd-info">—</span></div>
+      <canvas id="lidarRadar" width="460" height="300" style="width:100%;border-radius:8px;background:#000;border:1px solid var(--rim)"></canvas>
+      <div style="text-align:center;font-family:var(--font-display);font-size:1.3rem;color:var(--nova);margin-top:6px">
+        <span id="lidarMM">—</span><span style="font-size:.68rem;color:var(--txt3);margin-left:4px">mm</span>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-sub">VL53L0X Distance History</div>
+        <div class="cw"><canvas id="chartLidar"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-sub">🚦 Zone Classification</div>
+        <div id="lidarZone" style="font-family:var(--font-mono);font-size:.76rem;padding:9px;border-radius:6px;text-align:center;font-weight:700">✅ PATH CLEAR</div>
+        <div style="margin-top:8px;font-size:.68rem;color:var(--txt2);font-family:var(--font-mono);line-height:2">
+          <span style="color:var(--ember)">⬤</span> &lt;300mm: Fire Zone &nbsp;
+          <span style="color:var(--gold)">⬤</span> 300–800mm: Caution &nbsp;
+          <span style="color:var(--acid)">⬤</span> &gt;800mm: Clear
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAP -->
+<div id="v-map" class="view">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🗺 Tactical Situation Map</span>
+      <div class="cr" style="margin:0">
+        <button class="btn btn-nova btn-sm" onclick="mapCenter()">↩ Reset</button>
+        <button class="btn btn-ghost btn-sm" onclick="toggleHeatmap()">🌡 Heatmap</button>
+        <button class="btn btn-ghost btn-sm" onclick="addGeofence()">🔵 Geofence</button>
+      </div>
+    </div>
+    <div id="map"></div>
+    <div style="margin-top:6px;font-size:.62rem;color:var(--txt3);font-family:var(--font-mono)">🤖 Robots &nbsp;|&nbsp; 🔥 Active Fire &nbsp;|&nbsp; 💧 Suppressed &nbsp;|&nbsp; 🔵 Geofences</div>
+  </div>
+</div>
+
+<!-- DRIVE CONTROL -->
+<div id="v-drive" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-sub">🕹 Drive Control</div>
+      <div style="margin-bottom:10px"><label class="lbl">Target Robot</label><select id="driveNode" style="width:100%"></select></div>
+      <div class="dpad">
+        <div class="dbtn empty"></div>
+        <div class="dbtn" id="dbFwd" onclick="cmd('FORWARD')" title="W">↑</div>
+        <div class="dbtn empty"></div>
+        <div class="dbtn" id="dbLeft" onclick="cmd('LEFT')" title="A">←</div>
+        <div class="dbtn dcenter" id="dbStop" onclick="cmd('HALT')" title="Space">■</div>
+        <div class="dbtn" id="dbRight" onclick="cmd('RIGHT')" title="D">→</div>
+        <div class="dbtn empty"></div>
+        <div class="dbtn" id="dbBack" onclick="cmd('BACKWARD')" title="S">↓</div>
+        <div class="dbtn empty"></div>
+      </div>
+      <div style="font-size:.6rem;color:var(--txt3);text-align:center;font-family:var(--font-mono);margin-bottom:10px">WASD / Arrow keys enabled</div>
+      <div class="cr" style="justify-content:center">
+        <button class="btn btn-acid btn-sm" onclick="cmd('PATROL')">🔄 Patrol</button>
+        <button class="btn btn-nova btn-sm" onclick="cmd('INVESTIGATE')">🔍 Investigate</button>
+        <button class="btn btn-nova btn-sm" onclick="cmd('CALIBRATE')">🔧 Calibrate</button>
+        <button class="btn btn-danger btn-sm" onclick="cmd('HALT')">⬛ E-STOP</button>
+        <button class="btn btn-ghost btn-sm" onclick="cmd('SOS')">🆘 SOS</button>
+      </div>
+      <div class="log" id="driveLog" style="margin-top:10px;max-height:130px"></div>
+    </div>
+    <div class="card">
+      <div class="card-sub">🎯 Nozzle Control</div>
+      <div class="nozzle-arc"><div class="nozzle-needle" id="nozzleNeedle"></div></div>
+      <div class="nozzle-val" id="nozzleVal">90°</div>
+      <input type="range" id="nozzleSlider" min="0" max="180" value="90" oninput="updateNozzleUI(this.value)" onchange="setNozzle(this.value)" style="width:100%;margin:8px 0;accent-color:var(--ember)"/>
+      <div class="cr">
+        <button class="btn btn-ghost btn-sm" onclick="setNozzle(0)">0°</button>
+        <button class="btn btn-ghost btn-sm" onclick="setNozzle(45)">45°</button>
+        <button class="btn btn-ghost btn-sm" onclick="setNozzle(90)">90°</button>
+        <button class="btn btn-ghost btn-sm" onclick="setNozzle(135)">135°</button>
+        <button class="btn btn-ghost btn-sm" onclick="setNozzle(180)">180°</button>
+        <button class="btn btn-nova btn-sm" onclick="startSweep()">↔ Auto</button>
+        <button class="btn btn-ghost btn-sm" onclick="stopSweep()">■</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SWARM -->
+<div id="v-swarm" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">🐝 Swarm Mission Control</span><button class="btn btn-fire btn-sm" onclick="launchSwarm()">🚀 Launch Mission</button></div>
+      <div style="margin-bottom:10px">
+        <label class="lbl">Mission Type</label>
+        <select id="swarmType" style="width:100%">
+          <option value="SEARCH_AND_SUPPRESS">Search & Suppress</option>
+          <option value="PERIMETER_PATROL">Perimeter Patrol</option>
+          <option value="FIRE_INVESTIGATION">Fire Investigation</option>
+          <option value="EVACUATION_ASSIST">Evacuation Assist</option>
+        </select>
+      </div>
+      <div class="g2" style="gap:6px;margin-bottom:8px">
+        <div><label class="lbl">Target Lat</label><input id="swLat" type="number" value="28.6139" step="0.0001"/></div>
+        <div><label class="lbl">Target Lon</label><input id="swLon" type="number" value="77.2090" step="0.0001"/></div>
+      </div>
+      <div id="swarmMissions" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <div class="card-sub">🤖 Formation Display</div>
+      <canvas id="swarmCanvas" width="280" height="220" style="width:100%;border-radius:8px;background:#000;border:1px solid var(--rim)"></canvas>
+      <div class="card-sub" style="margin-top:10px">Node Assignments</div>
+      <div id="swarmNodes"></div>
+    </div>
+  </div>
+</div>
+
+<!-- VOICE -->
+<div id="v-voice" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">🎙 Voice Command Interface</span></div>
+      <p style="font-size:.72rem;color:var(--txt2);margin-bottom:14px">Click the microphone and speak a command. Natural language is parsed to robot commands using AI.</p>
+      <div style="margin-bottom:10px"><label class="lbl">Target Robot</label><select id="voiceNode" style="width:100%"></select></div>
+      <div class="voice-btn" id="voiceBtn" onclick="toggleVoice()">🎙</div>
+      <div class="voice-text" id="voiceText">Tap microphone to start</div>
+      <div id="voiceResult" style="margin-top:12px;font-family:var(--font-mono);font-size:.72rem;text-align:center;color:var(--nova)"></div>
+      <div class="log" id="voiceLog" style="margin-top:12px;max-height:160px"></div>
+    </div>
+    <div class="card">
+      <div class="card-sub">⚡ Quick Voice Commands</div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <button class="btn btn-fire" onclick="sendVoice('pump on')">💧 "Pump On"</button>
+        <button class="btn btn-nova" onclick="sendVoice('pump off')">⬜ "Pump Off"</button>
+        <button class="btn btn-acid" onclick="sendVoice('patrol')">🔄 "Patrol"</button>
+        <button class="btn btn-danger" onclick="sendVoice('emergency stop')">⬛ "Emergency Stop"</button>
+        <button class="btn btn-ghost" onclick="sendVoice('investigate')">🔍 "Investigate"</button>
+        <button class="btn btn-ghost" onclick="sendVoice('calibrate')">🔧 "Calibrate"</button>
+        <button class="btn btn-ghost" onclick="sendVoice('return to base')">🏠 "Return to Base"</button>
+        <button class="btn btn-plasma" onclick="sendVoice('sos')">🆘 "SOS"</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUPPRESSION -->
+<div id="v-suppression" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-sub">💧 Pump Control</div>
+      <div style="margin-bottom:10px"><label class="lbl">Target Robot</label><select id="suppNode" style="width:100%"></select></div>
+      <div class="cr">
+        <button class="btn btn-fire" onclick="cmd('PUMP_ON','suppNode')" style="flex:1">💧 Pump ON</button>
+        <button class="btn btn-nova" onclick="cmd('PUMP_OFF','suppNode')" style="flex:1">⬜ Pump OFF</button>
+      </div>
+      <button class="btn btn-danger" onclick="broadcastCmd('PUMP_ON')" style="width:100%;padding:12px;margin-top:10px">📡 BROADCAST PUMP ON — ALL ROBOTS</button>
+      <button class="btn btn-ghost" onclick="broadcastCmd('PUMP_OFF')" style="width:100%;margin-top:6px">📡 Broadcast Pump OFF</button>
+      <div style="margin-top:12px">
+        <div class="card-sub">🤖 AI Auto-Suppress</div>
+        <button class="btn btn-fire btn-sm" onclick="smartSuppress()" style="width:100%">Auto-Suppress All Fire Nodes</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-sub">🔥 Fire Spread Simulation</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div><label class="lbl">Temperature °C</label><input id="spT" type="number" value="35"/></div>
+        <div><label class="lbl">Humidity %</label><input id="spH" type="number" value="30"/></div>
+        <div><label class="lbl">Wind km/h</label><input id="spW" type="number" value="15"/></div>
+        <div><label class="lbl">Slope °</label><input id="spSlope" type="number" value="5"/></div>
+        <div><label class="lbl">Fuel Moisture %</label><input id="spF" type="number" value="12"/></div>
+        <button class="btn btn-fire btn-sm" onclick="calcSpread()">🔥 Simulate</button>
+      </div>
+      <div id="spreadOut" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- AI PREDICTION -->
+<div id="v-predict" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">🧠 Fire Spread Prediction AI</span><button class="btn btn-nova btn-sm" onclick="loadPredictions()">↻ Refresh</button></div>
+      <div id="predList" style="color:var(--txt2);font-size:.76rem"><span class="spin"></span>Loading…</div>
+    </div>
+    <div class="card">
+      <div class="card-header"><span class="card-title">✨ AI Operational Insight</span><button class="btn btn-fire btn-sm" onclick="genInsight()">Generate</button></div>
+      <textarea id="insightText" style="height:220px" placeholder="AI tactical summary…"></textarea>
+      <div style="font-size:.6rem;color:var(--txt3);font-family:var(--font-mono);margin-top:3px" id="insightSrc">Source: —</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-sub">📊 Risk Assessment — All Nodes</div>
+    <div id="riskList" class="log" style="max-height:260px"><span class="spin"></span>Loading…</div>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div id="v-charts" class="view">
+  <div class="g2">
+    <div class="card"><div class="card-sub">🌡 Temperature °C</div><div class="cw"><canvas id="chartTemp"></canvas></div></div>
+    <div class="card"><div class="card-sub">💨 Smoke Level (ADC)</div><div class="cw"><canvas id="chartSmoke"></canvas></div></div>
+    <div class="card"><div class="card-sub">💧 Humidity %</div><div class="cw"><canvas id="chartHum"></canvas></div></div>
+    <div class="card"><div class="card-sub">🔥 Fire Confidence</div><div class="cw"><canvas id="chartConf"></canvas></div></div>
+    <div class="card"><div class="card-sub">📡 LIDAR Distance mm</div><div class="cw"><canvas id="chartLidar2"></canvas></div></div>
+    <div class="card"><div class="card-sub">📶 WiFi RSSI dBm</div><div class="cw"><canvas id="chartRssi"></canvas></div></div>
+  </div>
+</div>
+
+<!-- INCIDENTS -->
+<div id="v-incidents" class="view">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🚨 Incident Management</span>
+      <div class="cr" style="margin:0">
+        <select id="incFilter"><option value="">All</option><option value="ACTIVE">Active</option><option value="RESOLVED">Resolved</option></select>
+        <button class="btn btn-nova btn-sm" onclick="loadIncidents()">↻</button>
+        <button class="btn btn-ghost btn-sm" onclick="exportReport()">📥 Report</button>
+      </div>
+    </div>
+    <div id="incidentList" class="log" style="max-height:520px"><span class="spin"></span>Loading…</div>
+  </div>
+</div>
+
+<!-- ALERTS -->
+<div id="v-alerts" class="view">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">🔔 Alert History</span>
+      <div class="cr" style="margin:0">
+        <select id="alertLimit"><option value="20">20</option><option value="50" selected>50</option><option value="100">100</option></select>
+        <button class="btn btn-nova btn-sm" onclick="loadAlerts()">↻</button>
+        <button class="btn btn-ghost btn-sm" onclick="window.open(API()+'/export/csv')">📥 CSV</button>
+      </div>
+    </div>
+    <div class="log" id="alertList" style="max-height:520px"><span class="spin"></span>Loading…</div>
+  </div>
+</div>
+
+<!-- TERMINAL -->
+<div id="v-terminal" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-header"><span class="card-title">⌨ API Terminal</span><div class="cr" style="margin:0"><button class="btn btn-ghost btn-sm" onclick="clearTerm()">Clear</button><button class="btn btn-nova btn-sm" onclick="termCmd('help')">Help</button></div></div>
+      <div class="terminal" id="terminal">
+        <div class="t-ok">TRINETRA AEGIS III Terminal — IIT Kanpur Edition</div>
+        <div class="t-info">Type 'help' for commands. All go to REST API.</div>
+        <div style="margin-top:5px"><span class="t-prompt">aegis@mkiii:~$ </span><input class="term-in" id="termInput" type="text" autocomplete="off" placeholder="command…" onkeydown="handleTerm(event)"/></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-sub">⚡ Quick Commands</div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div class="card-sub">Status</div>
+        <div class="cr">
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('status')">status</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('nodes')">nodes</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('health')">health</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('summary')">summary</button>
+        </div>
+        <div class="card-sub">Control</div>
+        <div class="cr">
+          <button class="btn btn-fire btn-xs" onclick="termCmd('cmd PUMP_ON')">pump_on</button>
+          <button class="btn btn-nova btn-xs" onclick="termCmd('cmd PUMP_OFF')">pump_off</button>
+          <button class="btn btn-acid btn-xs" onclick="termCmd('cmd PATROL')">patrol</button>
+          <button class="btn btn-danger btn-xs" onclick="termCmd('cmd HALT')">halt</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('cmd SOS')">sos</button>
+        </div>
+        <div class="card-sub">Intel</div>
+        <div class="cr">
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('risk')">risk</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('predict')">predict</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('insight')">insight</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('incidents')">incidents</button>
+          <button class="btn btn-ghost btn-xs" onclick="termCmd('audit')">audit</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- BATTERY -->
+<div id="v-battery" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-sub">🔋 LiPo 3S 3000mAh Power Monitor</div>
+      <div style="margin:16px 0;max-width:200px">
+        <div class="batt-shell"><div class="batt-fill" id="battFill" style="width:80%;background:var(--acid)"></div><div class="batt-txt" id="battPct">80%</div></div>
+      </div>
+      <div class="g4" style="margin-top:10px">
+        <div class="sitem"><div class="sl">Voltage</div><div class="sv" id="battV" style="color:var(--acid)">11.1V</div><div class="su">3S</div></div>
+        <div class="sitem"><div class="sl">Current</div><div class="sv" id="battI" style="color:var(--gold)">—A</div><div class="su">draw</div></div>
+        <div class="sitem"><div class="sl">Runtime</div><div class="sv" id="battRT" style="color:var(--nova)">—</div><div class="su">est.</div></div>
+        <div class="sitem"><div class="sl">Temp</div><div class="sv" id="battTemp" style="color:var(--txt2)">—°C</div><div class="su">cell</div></div>
+      </div>
+      <div id="battAlerts" style="margin-top:10px;font-family:var(--font-mono);font-size:.68rem;color:var(--acid)">✅ Battery nominal</div>
+    </div>
+    <div class="card">
+      <div class="card-sub">⚡ Power Budget</div>
+      <table style="width:100%;font-size:.68rem;color:var(--txt2);border-collapse:collapse">
+        <tr style="color:var(--txt3);font-family:var(--font-mono)"><th style="text-align:left;padding:3px 0">Component</th><th style="text-align:right">Draw</th><th style="text-align:right">Voltage</th></tr>
+        <tr><td>ESP32-S3</td><td style="text-align:right;color:var(--nova)">240 mA</td><td style="text-align:right;color:var(--txt3)">3.3V</td></tr>
+        <tr><td>ESP32-CAM</td><td style="text-align:right;color:var(--nova)">350 mA</td><td style="text-align:right;color:var(--txt3)">5V</td></tr>
+        <tr><td>4× DC Motors</td><td style="text-align:right;color:var(--gold)">1200 mA</td><td style="text-align:right;color:var(--txt3)">5V</td></tr>
+        <tr><td>Water Pump</td><td style="text-align:right;color:var(--ember)">2000 mA</td><td style="text-align:right;color:var(--txt3)">11.1V</td></tr>
+        <tr><td>Servo + Sensors</td><td style="text-align:right;color:var(--nova)">280 mA</td><td style="text-align:right;color:var(--txt3)">5/3.3V</td></tr>
+        <tr style="border-top:1px solid var(--rim);font-weight:700"><td>Peak Total</td><td style="text-align:right;color:var(--ember)">4070 mA</td><td style="text-align:right;color:var(--txt3)">—</td></tr>
+        <tr><td>Runtime 3Ah</td><td style="text-align:right;color:var(--acid)">~44 min</td><td></td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- FIRMWARE -->
+<div id="v-firmware" class="view">
+  <div class="g2">
+    <div class="card">
+      <div class="card-sub">💾 Firmware Configuration</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div><label class="lbl">WiFi SSID</label><input id="fwSSID" placeholder="YourWiFiName"/></div>
+        <div><label class="lbl">WiFi Password</label><input id="fwPASS" type="password" placeholder="YourPassword"/></div>
+        <div><label class="lbl">API Server URL</label><input id="fwURL" placeholder="http://192.168.1.100:5000/api"/></div>
+        <div><label class="lbl">Node ID</label><input id="fwNID" placeholder="AEGIS-01"/></div>
+        <div class="g2" style="gap:6px">
+          <div><label class="lbl">GPS Latitude</label><input id="fwLAT" type="number" placeholder="28.6139" step="0.0001"/></div>
+          <div><label class="lbl">GPS Longitude</label><input id="fwLON" type="number" placeholder="77.2090" step="0.0001"/></div>
+        </div>
+        <div class="g2" style="gap:6px">
+          <div><label class="lbl">Report Interval (ms)</label><input id="fwINT" type="number" value="2000"/></div>
+          <div><label class="lbl">Fire Threshold %</label><input id="fwTHR" type="number" value="65"/></div>
+        </div>
+        <div class="cr" style="margin-top:6px">
+          <button class="btn btn-fire" onclick="downloadFirmware()">💾 Download .ino</button>
+          <button class="btn btn-nova btn-sm" onclick="downloadCAM()">📷 CAM Firmware</button>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-sub">Preview</div>
+      <textarea id="fwPreview" style="height:380px;font-size:.62rem;font-family:var(--font-mono);color:var(--nova)" readonly></textarea>
+    </div>
+  </div>
+</div>
+
+</main><!-- .content -->
+
+<!-- RIGHT PANEL -->
+<aside class="rpanel" style="margin-top:52px">
+  <div class="rps">
+    <div class="rpt">LIDAR Radar</div>
+    <canvas id="lidarSmall" width="242" height="115" style="width:100%;background:#000;border-radius:6px;border:1px solid var(--rim)"></canvas>
+    <div style="text-align:center;font-family:var(--font-display);font-size:.85rem;color:var(--nova);margin-top:3px"><span id="rLidar">—</span> mm</div>
+  </div>
+  <div class="rps">
+    <div class="rpt">Robot State</div>
+    <div id="rState" style="font-family:var(--font-display);font-size:.9rem;color:var(--acid);text-align:center;padding:5px 0;letter-spacing:.08em">OFFLINE</div>
+  </div>
+  <div class="rps">
+    <div class="rpt">Fire Confidence</div>
+    <div class="risk-strip"><div class="risk-cursor" id="riskCursor" style="left:0%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:.54rem;color:var(--txt3);font-family:var(--font-mono);margin-top:2px"><span>LOW</span><span>MED</span><span>HIGH</span></div>
+    <div style="text-align:center;font-family:var(--font-display);font-size:1.1rem;margin-top:4px" id="rConf">0%</div>
+  </div>
+  <div class="rps">
+    <div class="rpt">Live Sensors</div>
+    <div class="pw"><div class="pl"><span>🌡 Temp</span><span id="rTemp">—°C</span></div><div class="pb"><div class="pf" id="rTempBar" style="width:0%;background:linear-gradient(90deg,var(--nova),var(--ember))"></div></div></div>
+    <div class="pw"><div class="pl"><span>💨 Smoke</span><span id="rSmoke">—</span></div><div class="pb"><div class="pf" id="rSmokeBar" style="width:0%;background:linear-gradient(90deg,var(--acid),var(--ember))"></div></div></div>
+    <div class="pw"><div class="pl"><span>💧 Humidity</span><span id="rHum">—%</span></div><div class="pb"><div class="pf" id="rHumBar" style="width:0%;background:var(--nova2)"></div></div></div>
+    <div class="pw"><div class="pl"><span>📶 RSSI</span><span id="rRSSI">—</span></div><div class="pb"><div class="pf" id="rRSSIBar" style="width:0%;background:var(--plasma)"></div></div></div>
+    <div class="pw"><div class="pl"><span>🌡 Thermal Max</span><span id="rThermal">—°C</span></div><div class="pb"><div class="pf" id="rThermalBar" style="width:0%;background:linear-gradient(90deg,var(--gold),var(--ember))"></div></div></div>
+    <div class="pw"><div class="pl"><span>⚡ Pump Current</span><span id="rPumpCurr">— A</span></div><div class="pb"><div class="pf" id="rPumpBar" style="width:0%;background:var(--nova)"></div></div></div>
+    <div class="pw" style="margin-top:3px"><div class="pl"><span>🔋 Battery</span><span id="rBatt">—%</span></div><div class="pb"><div class="pf" id="rBattBar" style="width:0%;background:var(--acid)"></div></div></div>
+  </div>
+  <div class="rps">
+    <div class="rpt">Status LEDs</div>
+    <div class="led-row"><span class="led led-off" id="ledFlame"></span>Flame Detected</div>
+    <div class="led-row"><span class="led led-off" id="ledSmoke"></span>Smoke Alert</div>
+    <div class="led-row"><span class="led led-off" id="ledPump"></span>Pump Active</div>
+    <div class="led-row"><span class="led led-off" id="ledOnline"></span>Robot Online</div>
+    <div class="led-row"><span class="led led-off" id="ledSSE"></span>SSE Stream</div>
+    <div class="led-row"><span class="led led-off" id="ledSwarm"></span>Swarm Active</div>
+  </div>
+  <div class="rps" style="flex:1">
+    <div class="rpt">Event Log</div>
+    <div class="log" id="miniLog" style="max-height:170px"></div>
+  </div>
+</aside>
+
+</div><!-- .shell -->
+
+
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  TRINETRA AEGIS III — IIT Kanpur Hackathon
+//  Complete JavaScript Engine
+// ═══════════════════════════════════════════════════════════════
+
+// ── STATE ────────────────────────────────────────────────────────
+const State = {
+  nodes: {},
+  history: {},
+  charts: {},
+  selectedNode: null,
+  sweepActive: false,
+  sweepDir: 1,
+  sweepAngle: 90,
+  lidarAngle: 0,
+  lidarDist: 2000,
+  lidarHistory: [],
+  voiceActive: false,
+  recognition: null,
+  map: null,
+  mapMarkers: {},
+  mapHeatLayer: null,
+  sse: null,
+  termHistory: [],
+  termIdx: -1,
+  chartData: {},
+  activeView: 'overview',
+  polling: false,
+  pollInterval: null,
+  lidarAnimFrame: null,
+  twinAnimFrame: null,
+  swarmAnimFrame: null,
+};
+
+const CHART_POINTS = 50;
+
+// ── BOOT SEQUENCE ─────────────────────────────────────────────────
+const BOOT_MSGS = [
+  "[ OK ]  Initializing TRINETRA AEGIS Mark III kernel…",
+  "[ OK ]  Loading ESP32-S3 driver interface…",
+  "[ OK ]  DHT11 · MQ2 · IR Flame · VL53L0X sensor drivers ready",
+  "[ OK ]  TB6612FNG motor controller online",
+  "[ OK ]  SG90 servo nozzle calibrated at 90°",
+  "[ OK ]  YOLOv8 fire detection model loaded",
+  "[ OK ]  Kalman filter initialized (5-sensor fusion)",
+  "[ OK ]  Predictive fire spread AI — TensorFlow lite ready",
+  "[ OK ]  Voice command NLP engine initializing…",
+  "[ OK ]  WebSocket / SSE real-time telemetry armed",
+  "[ OK ]  Swarm coordination module online",
+  "[ OK ]  Geo-fence boundary monitor active",
+  "[ OK ]  Multi-channel alert system (SMS/Discord/Telegram) ready",
+  "[ OK ]  SQLite WAL database ready · audit trail enabled",
+  "[ OK ]  Flask API v3.0.0 endpoints registered",
+  "[ OK ]  IIT Kanpur Hackathon Edition — ALL SYSTEMS GO 🚀",
+];
+
+function boot() {
+  const logEl = document.getElementById('bootLog');
+  const bar   = document.getElementById('bootBar');
+  let i = 0;
+  function step() {
+    if (i >= BOOT_MSGS.length) {
+      setTimeout(() => {
+        document.getElementById('boot').style.transition = 'opacity .5s';
+        document.getElementById('boot').style.opacity = '0';
+        setTimeout(() => { document.getElementById('boot').style.display = 'none'; initApp(); }, 500);
+      }, 300);
+      return;
+    }
+    const d = document.createElement('div');
+    d.textContent = BOOT_MSGS[i];
+    d.style.animationDelay = '0s';
+    d.style.color = BOOT_MSGS[i].startsWith('[ OK ]') ? '#00ff88' : '#ff6600';
+    logEl.appendChild(d);
+    logEl.scrollTop = logEl.scrollHeight;
+    bar.style.width = ((i+1)/BOOT_MSGS.length*100) + '%';
+    i++;
+    setTimeout(step, 90 + Math.random()*80);
+  }
+  step();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────
+function initApp() {
+  initCustomCursor();
+  initCharts();
+  initMap();
+  initLidarRadar();
+  initDigitalTwin();
+  initKeyboard();
+  startPolling();
+  connectSSE();
+  updateFirmwarePreview();
+  nav('overview', 0);
+  log2sys('TRINETRA AEGIS III online — IIT Kanpur Edition', 'ok');
+}
+
+// ── CURSOR ─────────────────────────────────────────────────────────
+function initCustomCursor() {
+  const c = document.getElementById('cursor');
+  document.addEventListener('mousemove', e => {
+    c.style.left = e.clientX + 'px';
+    c.style.top  = e.clientY + 'px';
+  });
+}
+
+// ── API HELPERS ───────────────────────────────────────────────────
+function API()    { return (document.getElementById('apiUrl')?.value || 'http://localhost:5000/api').replace(/\/$/, ''); }
+function APIKEY() { return document.getElementById('apiKey')?.value || ''; }
+
+async function apiFetch(path, opts = {}) {
+  const url = API() + path;
+  const res = await fetch(url, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', 'X-API-Key': APIKEY(), ...(opts.headers || {}) }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+async function apiPost(path, body) {
+  return apiFetch(path, { method: 'POST', body: JSON.stringify(body) });
+}
+
+// ── NAVIGATION ────────────────────────────────────────────────────
+function nav(id, idx, el) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(v => v.classList.remove('active'));
+  document.querySelectorAll('.ir-item').forEach(v => v.classList.remove('active'));
+  const view = document.getElementById('v-' + id);
+  if (view) view.classList.add('active');
+
+  // Highlight nav items
+  document.querySelectorAll('.nav-item').forEach(n => {
+    if (n.getAttribute('onclick')?.includes(`'${id}'`)) n.classList.add('active');
+  });
+  if (el) el.classList.add('active');
+  State.activeView = id;
+
+  // Lazy init on first visit
+  if (id === 'map' && State.map) setTimeout(() => State.map.invalidateSize(), 50);
+  if (id === 'charts') refreshCharts();
+  if (id === 'alerts') loadAlerts();
+  if (id === 'incidents') loadIncidents();
+  if (id === 'predict') { loadPredictions(); loadRiskAll(); }
+}
+
+// ── POLLING ───────────────────────────────────────────────────────
+function startPolling() {
+  if (State.polling) return;
+  State.polling = true;
+  doPoll();
+  State.pollInterval = setInterval(doPoll, 3000);
+}
+
+async function doPoll() {
+  try {
+    const [summary, nodes] = await Promise.all([
+      apiFetch('/summary'),
+      apiFetch('/nodes')
+    ]);
+
+    // Update KPIs
+    document.getElementById('kOnline').textContent   = summary.active_nodes   ?? 0;
+    document.getElementById('kFire').textContent     = summary.fire_alerts    ?? 0;
+    document.getElementById('kPumps').textContent    = summary.pumps_active   ?? 0;
+    document.getElementById('kAlerts').textContent   = summary.alerts_24h     ?? 0;
+    document.getElementById('kIncidents').textContent= summary.active_incidents ?? 0;
+    document.getElementById('incBadge').textContent  = summary.active_incidents ?? 0;
+    document.getElementById('incNavBadge').textContent = summary.active_incidents ?? 0;
+
+    // Fire banner
+    const fireBanner = document.getElementById('fireBanner');
+    if ((summary.fire_alerts || 0) > 0) fireBanner.classList.add('show');
+    else fireBanner.classList.remove('show');
+
+    // Status badge
+    const sb = document.getElementById('statusBadge');
+    const st = document.getElementById('statusTxt');
+    sb.classList.remove('off');
+    st.textContent = `${summary.active_nodes}/${summary.total_nodes} ONLINE`;
+
+    // Store nodes
+    if (nodes.nodes) {
+      nodes.nodes.forEach(n => { State.nodes[n.node_id] = n; });
+      if (!State.selectedNode && nodes.nodes.length > 0) {
+        State.selectedNode = nodes.nodes[0].node_id;
+      }
+      updateNodeCards(nodes.nodes);
+      updateSidebar(nodes.nodes);
+      updateRightPanel(nodes.nodes);
+      updateNodeSelects(nodes.nodes);
+      updateMapMarkers(nodes.nodes);
+      updateChartData(nodes.nodes);
+      updateDigitalTwin(nodes.nodes[0]);
+    }
+
+  } catch (e) {
+    const sb = document.getElementById('statusBadge');
+    if (sb) { sb.classList.add('off'); document.getElementById('statusTxt').textContent = 'OFFLINE'; }
+  }
+}
+
+// ── NODE CARDS ────────────────────────────────────────────────────
+function updateNodeCards(nodes) {
+  const el = document.getElementById('nodeCards');
+  if (!nodes.length) { el.innerHTML = '<div class="card" style="color:var(--txt3)">⏳ No robot data…</div>'; return; }
+
+  el.innerHTML = nodes.map(n => {
+    const fire    = n.fire_alert || n.fire_confidence > 0.65;
+    const conf    = Math.round((n.fire_confidence || 0) * 100);
+    const confClr = conf > 65 ? 'var(--fire)' : conf > 35 ? 'var(--amber)' : 'var(--green)';
+    const online  = n.status === 'ONLINE';
+
+    return `
+    <div class="card ${fire ? 'fire-card' : ''}" onclick="State.selectedNode='${n.node_id}'">
+      <div class="card-header">
+        <span class="card-title">${n.node_id}</span>
+        <span class="badge ${online ? 'bd-ok' : 'bd-off'}">${online ? '● ONLINE' : '○ OFFLINE'}</span>
+      </div>
+      <div class="sgrid">
+        <div class="sitem"><div class="sl">Temp</div><div class="sv" style="color:${n.temperature>40?'var(--fire)':'var(--cyan)'}">${n.temperature?.toFixed(1) ?? '—'}</div><div class="su">°C</div></div>
+        <div class="sitem"><div class="sl">Smoke</div><div class="sv" style="color:${n.mq2_alert?'var(--fire)':'var(--green)'}">${n.smoke_level ?? '—'}</div><div class="su">ADC</div></div>
+        <div class="sitem"><div class="sl">Humidity</div><div class="sv" style="color:var(--cyan)">${n.humidity?.toFixed(0) ?? '—'}</div><div class="su">%</div></div>
+        <div class="sitem"><div class="sl">Flame IR</div><div class="sv" style="color:${n.flame?'var(--fire)':'var(--green)'}">${n.flame?'🔥 YES':'✅ NO'}</div><div class="su"></div></div>
+        <div class="sitem"><div class="sl">LIDAR</div><div class="sv" style="color:var(--amber)">${n.lidar_dist_mm ?? '—'}</div><div class="su">mm</div></div>
+        <div class="sitem"><div class="sl">Thermal Max</div><div class="sv" style="color:var(--fire)">${(n.thermal_max||0)>50?'🔥 '+(n.thermal_max||0).toFixed(1):(n.thermal_max||0).toFixed(1)}</div><div class="su">°C</div></div>
+        <div class="sitem"><div class="sl">Heading</div><div class="sv" style="color:var(--purple)">${(n.heading_deg||0).toFixed(0)}</div><div class="su">°</div></div>
+        <div class="sitem"><div class="sl">Pitch/Roll</div><div class="sv" style="color:var(--txt2);font-size:.62rem">${(n.pitch_deg||0).toFixed(1)}° / ${(n.roll_deg||0).toFixed(1)}°</div><div class="su"></div></div>
+        <div class="sitem"><div class="sl">State</div><div class="sv" style="font-size:.65rem;color:var(--purple)">${n.robot_state ?? '—'}</div><div class="su"></div></div>
+      </div>
+      <div style="margin-top:10px">
+        <div class="pl" style="font-family:var(--mono);font-size:.62rem;color:var(--txt3);display:flex;justify-content:space-between;margin-bottom:3px">
+          <span>🔥 Fire Confidence</span><span style="color:${confClr};font-weight:700">${conf}%</span>
+        </div>
+        <div class="pb"><div class="pf" style="width:${conf}%;background:linear-gradient(90deg,var(--green),var(--amber),var(--fire))"></div></div>
+      </div>
+      <div class="cr" style="margin-top:8px">
+        ${n.pump_active ? '<span class="badge bd-fire">💧 PUMP ON</span>' : ''}
+        ${n.cam_fire    ? '<span class="badge bd-fire">📷 YOLO FIRE</span>' : ''}
+        ${n.fire_alert  ? '<span class="badge bd-fire">🚨 ALERT</span>' : ''}
+        <span class="badge bd-info">${n.robot_state}</span>
+        <span style="font-family:var(--mono);font-size:.6rem;color:var(--txt3);margin-left:auto">${n.city || '?'} · ${n.rssi}dBm</span>
+      </div>
+    </div>`;
+  }).join('');
+
+  // Confidence overview
+  const co = document.getElementById('confOverview');
+  co.innerHTML = nodes.map(n => {
+    const conf = Math.round((n.fire_confidence||0)*100);
+    const clr  = conf>65?'var(--fire)':conf>35?'var(--amber)':'var(--green)';
+    return `<div style="margin:6px 0">
+      <div style="display:flex;justify-content:space-between;font-size:.7rem;color:var(--txt2);font-family:var(--mono)"><span>${n.node_id}</span><span style="color:${clr}">${conf}%</span></div>
+      <div class="pb"><div class="pf" style="width:${conf}%;background:linear-gradient(90deg,var(--green),var(--amber),var(--fire))"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function updateSidebar(nodes) {
+  const el = document.getElementById('sidebarNodes');
+  el.innerHTML = nodes.map(n => {
+    const conf   = Math.round((n.fire_confidence||0)*100);
+    const fire   = n.fire_alert || conf > 65;
+    const batt   = Math.round(n.battery_pct||80);
+    return `<div class="sidebar-node ${fire?'fire-node':''}" onclick="State.selectedNode='${n.node_id}'">
+      <div class="sn-top">
+        <span class="sn-id">${n.node_id}</span>
+        <span class="badge ${fire?'bd-fire':'bd-ok'}" style="font-size:.55rem">${fire?'🔥':'✅'}</span>
+      </div>
+      <div class="sn-bars">
+        <div class="sn-bar-row"><span>🌡</span><div class="sn-bar-track"><div class="sn-bar-fill" style="width:${Math.min(100,(n.temperature||0)/100*100)}%;background:var(--fire)"></div></div><span style="color:var(--cyan)">${n.temperature?.toFixed(0)}°</span></div>
+        <div class="sn-bar-row"><span>🔥</span><div class="sn-bar-track"><div class="sn-bar-fill" style="width:${conf}%;background:linear-gradient(90deg,var(--green),var(--fire))"></div></div><span style="color:${conf>65?'var(--fire)':'var(--green)'}">${conf}%</span></div>
+        <div class="sn-bar-row"><span>🔋</span><div class="sn-bar-track"><div class="sn-bar-fill" style="width:${batt}%;background:${batt<20?'var(--red)':batt<40?'var(--amber)':'var(--green)'}"></div></div><span>${batt}%</span></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function updateRightPanel(nodes) {
+  const n = nodes.find(x => x.node_id === State.selectedNode) || nodes[0];
+  if (!n) return;
+
+  const conf = Math.round((n.fire_confidence||0)*100);
+  document.getElementById('rState').textContent = n.robot_state || 'OFFLINE';
+  document.getElementById('rState').style.color = n.robot_state==='SUPPRESS'?'var(--fire)':n.robot_state==='HALT'?'var(--red)':'var(--green)';
+  document.getElementById('rConf').textContent  = conf + '%';
+  document.getElementById('rConf').style.color  = conf>65?'var(--fire)':conf>35?'var(--amber)':'var(--green)';
+  document.getElementById('riskCursor').style.left = conf + '%';
+  document.getElementById('rLidar').textContent = n.lidar_dist_mm ?? '—';
+  document.getElementById('rTemp').textContent  = (n.temperature?.toFixed(1) ?? '—') + '°C';
+  document.getElementById('rSmoke').textContent = n.smoke_level ?? '—';
+  document.getElementById('rHum').textContent   = (n.humidity?.toFixed(0) ?? '—') + '%';
+  document.getElementById('rRSSI').textContent  = n.rssi ?? '—';
+  document.getElementById('rBatt').textContent  = Math.round(n.battery_pct||0) + '%';
+  const rThermal = document.getElementById('rThermal');
+  if (rThermal) rThermal.textContent = (n.thermal_max?.toFixed(1) ?? '—') + '°C';
+  const rPumpCurr = document.getElementById('rPumpCurr');
+  if (rPumpCurr) rPumpCurr.textContent = (n.pump_current?.toFixed(1) ?? '0.0') + ' A';
+
+  const setBar = (id, pct, low, high) => {
+    const el = document.getElementById(id);
+    if (el) { el.style.width = Math.min(100, Math.max(0, pct)) + '%'; el.style.background = pct>high?'var(--fire)':pct>low?'var(--amber)':'var(--green)'; }
+  };
+  const tempPct  = Math.min(100, (n.temperature||0)/80*100);
+  const smokePct = Math.min(100, (n.smoke_level||0)/4095*100);
+  setBar('rTempBar',  tempPct,  40, 70);
+  setBar('rSmokeBar', smokePct, 20, 60);
+  document.getElementById('rHumBar').style.width  = (n.humidity||0) + '%';
+  const rssiPct = Math.min(100, Math.max(0, ((n.rssi||(-100))+100) / 70 * 100));
+  document.getElementById('rRSSIBar').style.width = rssiPct + '%';
+  // Thermal bar (30-100°C range)
+  const thermalPct = Math.min(100, Math.max(0, ((n.thermal_max||30)-30)/70*100));
+  const rThermalBar = document.getElementById('rThermalBar');
+  if (rThermalBar) { rThermalBar.style.width = thermalPct + '%'; }
+  // Pump current bar (0-20A)
+  const pumpCurrPct = Math.min(100, (n.pump_current||0)/20*100);
+  const rPumpBar = document.getElementById('rPumpBar');
+  if (rPumpBar) { rPumpBar.style.width = pumpCurrPct + '%'; rPumpBar.style.background = pumpCurrPct>75?'var(--fire)':pumpCurrPct>40?'var(--amber)':'var(--cyan)'; }
+  const battPct = n.battery_pct || 0;
+  document.getElementById('rBattBar').style.width = battPct + '%';
+  document.getElementById('rBattBar').style.background = battPct<20?'var(--red)':battPct<40?'var(--amber)':'var(--green)';
+
+  // LEDs
+  setLed('ledFlame',  n.flame,        'r');
+  setLed('ledSmoke',  n.mq2_alert,    'a');
+  setLed('ledPump',   n.pump_active,  'c');
+  setLed('ledOnline', n.status==='ONLINE', 'g');
+
+  // LIDAR mini radar
+  State.lidarDist = n.lidar_dist_mm || 2000;
+  drawLidarSmall(n.lidar_dist_mm || 2000);
+
+  // Battery monitor
+  updateBatteryPanel(n);
+}
+
+function setLed(id, on, color) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.className = 'led ' + (on ? `led-on-${color}` : 'led-off');
+}
+
+function updateNodeSelects(nodes) {
+  ['driveNode','suppNode','voiceNode','fleetNode'].forEach(id => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const cur = sel.value;
+    sel.innerHTML = nodes.map(n => `<option value="${n.node_id}">${n.node_id} (${n.status})</option>`).join('');
+    if (cur && nodes.find(n=>n.node_id===cur)) sel.value = cur;
+  });
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────
+const CHART_CONF = {
+  type: 'line',
+  options: {
+    responsive: true, maintainAspectRatio: false, animation: false,
+    plugins: { legend: { display: false }, tooltip: {
+      backgroundColor: 'rgba(1,8,15,.95)', borderColor: 'rgba(0,212,255,.25)', borderWidth: 1,
+      titleColor: '#9ecfdf', bodyColor: '#9ecfdf', titleFont:{size:10}, bodyFont:{size:10}
+    }},
+    scales: {
+      x: { grid:{color:'rgba(0,212,255,.04)',lineWidth:1}, ticks:{color:'#2a5060',font:{size:10},maxTicksLimit:8} },
+      y: { grid:{color:'rgba(0,212,255,.04)',lineWidth:1}, ticks:{color:'#2a5060',font:{size:10}} }
+    }
+  }
+};
+
+function mkChart(canvasId, color, fill=true) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+  const gradient = canvas.getContext('2d').createLinearGradient(0, 0, 0, 160);
+  gradient.addColorStop(0, color + '33');
+  gradient.addColorStop(1, 'transparent');
+  const conf = JSON.parse(JSON.stringify(CHART_CONF));
+  conf.data = {
+    labels: [],
+    datasets: [{
+      data: [], borderColor: color, borderWidth: 1.5, fill: fill,
+      backgroundColor: fill ? gradient : 'transparent',
+      tension: 0.4, pointRadius: 0, pointHoverRadius: 3
+    }]
+  };
+  return new Chart(canvas, conf);
+}
+
+function initCharts() {
+  State.charts.temp   = mkChart('chartTemp',   '#00c8ff');
+  State.charts.smoke  = mkChart('chartSmoke',  '#ff6600');
+  State.charts.hum    = mkChart('chartHum',    '#0099cc');
+  State.charts.conf   = mkChart('chartConf',   '#ff3000');
+  State.charts.lidar2 = mkChart('chartLidar2', '#00ff88');
+  State.charts.rssi   = mkChart('chartRssi',   '#9944ff');
+  State.charts.twin   = mkChart('chartTwin',   '#ffcc00');
+  State.charts.lidar  = mkChart('chartLidar',  '#00d4ff');
+  if (State.charts.lidar) {
+    State.charts.lidar.options.plugins.annotation = {};
+  }
+}
+
+function updateChartData(nodes) {
+  if (!nodes.length) return;
+  const n   = nodes.find(x=>x.node_id===State.selectedNode) || nodes[0];
+  const now = new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+
+  function pushChart(ch, val) {
+    if (!ch) return;
+    ch.data.labels.push(now);
+    ch.data.datasets[0].data.push(parseFloat(val)||0);
+    if (ch.data.labels.length > CHART_POINTS) {
+      ch.data.labels.shift();
+      ch.data.datasets[0].data.shift();
+    }
+    ch.update('none');
+  }
+
+  pushChart(State.charts.temp,   n.temperature    || 0);
+  pushChart(State.charts.smoke,  n.smoke_level    || 0);
+  pushChart(State.charts.hum,    n.humidity       || 0);
+  pushChart(State.charts.conf,   (n.fire_confidence||0)*100);
+  pushChart(State.charts.lidar2, n.lidar_dist_mm  || 0);
+  pushChart(State.charts.rssi,   n.rssi           || -100);
+  pushChart(State.charts.twin,   (n.fire_confidence||0)*100);
+
+  State.lidarHistory.push(n.lidar_dist_mm || 2000);
+  if (State.lidarHistory.length > 30) State.lidarHistory.shift();
+  pushChart(State.charts.lidar,  n.lidar_dist_mm  || 2000);
+}
+
+function refreshCharts() {
+  Object.values(State.charts).forEach(c => { if(c) c.update(); });
+}
+
+// ── LIDAR RADAR ───────────────────────────────────────────────────
+function initLidarRadar() {
+  animateLidar();
+}
+
+function animateLidar() {
+  const canvas = document.getElementById('lidarRadar');
+  if (!canvas) { requestAnimationFrame(animateLidar); return; }
+  drawLidar(canvas, State.lidarDist, State.lidarAngle);
+  State.lidarAngle = (State.lidarAngle + 1.5) % 360;
+  requestAnimationFrame(animateLidar);
+}
+
+function drawLidar(canvas, dist, angle) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W/2, cy = H*0.88;
+  const maxR = H*0.85;
+
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid rings
+  [0.25, 0.5, 0.75, 1.0].forEach((f, i) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, maxR * f, Math.PI, 0);
+    ctx.strokeStyle = `rgba(0,212,255,${0.04 + i*0.02})`;
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(0,212,255,.35)';
+    ctx.font = '9px Share Tech Mono';
+    ctx.fillText((1 - f*0.75)*8000|0 + 'mm', cx + maxR*f - 26, cy - 3);
+  });
+
+  // Grid lines
+  [-60,-30,0,30,60].forEach(deg => {
+    const r = deg * Math.PI/180;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.sin(r)*maxR, cy - Math.cos(r)*maxR);
+    ctx.strokeStyle = 'rgba(0,212,255,.07)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  });
+
+  // Sweep trail
+  const sweepRad = (angle - 90) * Math.PI/180;
+  for (let trail = 0; trail < 80; trail++) {
+    const a = sweepRad - trail * 0.018;
+    const alpha = (80 - trail) / 80 * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a)*maxR, cy + Math.sin(a)*maxR);
+    ctx.strokeStyle = `rgba(0,212,255,${alpha})`;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Object dot based on dist
+  const r = 1 - Math.min(1, dist / 8000);
+  const plotR = r * maxR;
+  const distColor = dist < 300 ? '#ff1133' : dist < 800 ? '#ffcc00' : '#00ff88';
+
+  // Multiple echo dots at sweep angle
+  const sweepRad2 = sweepRad;
+  ctx.beginPath();
+  ctx.arc(cx + Math.cos(sweepRad2)*plotR, cy + Math.sin(sweepRad2)*plotR, 4, 0, Math.PI*2);
+  ctx.fillStyle = distColor;
+  ctx.shadowBlur = 12; ctx.shadowColor = distColor;
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Sweep line
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(sweepRad)*maxR, cy + Math.sin(sweepRad)*maxR);
+  ctx.strokeStyle = 'rgba(0,212,255,.8)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  // Center
+  ctx.beginPath(); ctx.arc(cx, cy, 4, 0, Math.PI*2);
+  ctx.fillStyle = '#00d4ff'; ctx.fill();
+
+  // Labels
+  document.getElementById('lidarMM').textContent = dist;
+  document.getElementById('lidarDistBig').textContent = dist + 'mm';
+  document.getElementById('rLidar').textContent  = dist;
+
+  const zoneEl = document.getElementById('lidarZone');
+  if (zoneEl) {
+    if (dist < 300)      { zoneEl.textContent='🔥 FIRE ZONE / OBSTACLE'; zoneEl.style.background='rgba(255,17,51,.15)'; zoneEl.style.color='var(--red)'; }
+    else if (dist < 800) { zoneEl.textContent='⚠️ CAUTION ZONE'; zoneEl.style.background='rgba(255,204,0,.1)'; zoneEl.style.color='var(--amber)'; }
+    else if (dist < 1500){ zoneEl.textContent='🟡 APPROACH ZONE'; zoneEl.style.background='rgba(255,204,0,.05)'; zoneEl.style.color='var(--amber)'; }
+    else                 { zoneEl.textContent='✅ PATH CLEAR'; zoneEl.style.background='rgba(0,255,136,.06)'; zoneEl.style.color='var(--green)'; }
+  }
+}
+
+function drawLidarSmall(dist) {
+  const canvas = document.getElementById('lidarSmall');
+  if (!canvas) return;
+  drawLidar(canvas, dist, State.lidarAngle);
+}
+
+// ── DIGITAL TWIN ──────────────────────────────────────────────────
+function initDigitalTwin() {
+  animateTwin();
+}
+
+function animateTwin() {
+  const canvas = document.getElementById('twinRing');
+  if (canvas) drawTwinRings(canvas);
+  requestAnimationFrame(animateTwin);
+}
+
+function drawTwinRings(canvas) {
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const cx = W/2, cy = H/2;
+  const t  = Date.now() / 1000;
+
+  const n = Object.values(State.nodes)[0];
+  const isfire = n?.fire_alert;
+  const color  = isfire ? 'rgba(255,48,0,' : 'rgba(0,212,255,';
+
+  [0.6, 1.2, 1.8].forEach((phase, i) => {
+    const prog = ((t / 2 + phase) % 1);
+    const r = 40 + prog * 80;
+    const alpha = (1 - prog) * 0.4;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2);
+    ctx.strokeStyle = color + alpha + ')';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+}
+
+function updateDigitalTwin(n) {
+  if (!n) return;
+  const icon  = document.getElementById('twinRobotIcon');
+  const state = document.getElementById('twinState');
+  const speed = document.getElementById('twSpeed');
+  const obs   = document.getElementById('twObs');
+  const noz   = document.getElementById('twNoz');
+
+  if (icon) {
+    if (n.fire_alert)       icon.textContent = '🔥';
+    else if (n.pump_active) icon.textContent = '💧';
+    else                    icon.textContent = '🤖';
+  }
+  if (state) { state.textContent = n.robot_state || 'PATROL'; state.style.color = n.robot_state==='SUPPRESS'?'var(--fire)':n.robot_state==='HALT'?'var(--red)':'var(--cyan)'; }
+  if (speed) speed.textContent = (n.speed_cms || 0).toFixed(0);
+  if (obs)   {
+    const d = n.lidar_dist_mm || 2000;
+    obs.textContent   = d < 400 ? 'BLOCK' : 'CLR';
+    obs.style.color   = d < 400 ? 'var(--fire)' : 'var(--green)';
+  }
+  if (noz)   noz.textContent = (n.nozzle_angle || 90) + '°';
+  document.getElementById('twinNodeBadge').textContent = n.node_id;
+
+  const comps = document.getElementById('twinComponents');
+  if (comps) {
+    const items = [
+      { label:'ESP32-S3',   ok:n.status==='ONLINE' },
+      { label:'DHT11',      ok:n.temperature != null },
+      { label:'MQ2 Smoke',  ok:true },
+      { label:'IR Flame',   ok:true },
+      { label:'VL53L0X',    ok:n.lidar_dist_mm != null },
+      { label:'ESP32-CAM',  ok:n.cam_confidence != null },
+      { label:'TB6612FNG',  ok:true },
+      { label:'Pump MOSFET',ok:true },
+      { label:'SG90 Servo', ok:true },
+      { label:'LiPo 3S',    ok:(n.battery_pct||100) > 10 },
+    ];
+    comps.innerHTML = items.map(it =>
+      `<div class="led-row"><span class="led ${it.ok?'led-on-g':'led-on-r'}"></span><span style="flex:1">${it.label}</span><span style="color:${it.ok?'var(--green)':'var(--red)'}">${it.ok?'OK':'ERR'}</span></div>`
+    ).join('');
+  }
+}
+
+// ── MAP ───────────────────────────────────────────────────────────
+function initMap() {
+  const m = L.map('map', { zoomControl: true, attributionControl: false });
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }).addTo(m);
+  m.setView([28.6139, 77.2090], 15);
+  State.map = m;
+}
+
+function updateMapMarkers(nodes) {
+  if (!State.map) return;
+  nodes.forEach(n => {
+    if (!n.latitude || !n.longitude) return;
+    const lat = n.latitude, lon = n.longitude;
+    const icon = n.fire_alert ? '🔥' : n.pump_active ? '💧' : n.robot_state==='HALT' ? '⬛' : '🤖';
+    const popup = `<div style="font-family:Share Tech Mono,monospace;font-size:11px;color:#9ecfdf;background:#010810;padding:6px">
+      <b style="color:#00d4ff">${n.node_id}</b><br>
+      Temp: ${n.temperature?.toFixed(1)}°C | Smoke: ${n.smoke_level}<br>
+      Conf: ${Math.round((n.fire_confidence||0)*100)}% | LIDAR: ${n.lidar_dist_mm}mm<br>
+      State: <b style="color:${n.fire_alert?'#ff3000':'#00ff88'}">${n.robot_state}</b>
+    </div>`;
+
+    if (State.mapMarkers[n.node_id]) {
+      State.mapMarkers[n.node_id].setLatLng([lat, lon])
+        .setPopupContent(popup)
+        .setIcon(L.divIcon({ html: `<div style="font-size:22px;line-height:1;filter:drop-shadow(0 0 8px ${n.fire_alert?'#ff3000':'#00d4ff'})">${icon}</div>`, iconSize:[28,28], iconAnchor:[14,14], className:'' }));
+    } else {
+      const marker = L.marker([lat, lon], {
+        icon: L.divIcon({ html: `<div style="font-size:22px;line-height:1;filter:drop-shadow(0 0 8px ${n.fire_alert?'#ff3000':'#00d4ff'})">${icon}</div>`, iconSize:[28,28], iconAnchor:[14,14], className:'' })
+      }).addTo(State.map).bindPopup(popup);
+      State.mapMarkers[n.node_id] = marker;
+    }
+  });
+}
+
+function mapCenter() {
+  if (!State.map) return;
+  State.map.setView([28.6139, 77.2090], 14);
+}
+
+function toggleHeatmap() { log2sys('Heatmap layer toggled','info'); }
+
+function addGeofence() {
+  if (!State.map) return;
+  const lat = 28.6139, lon = 77.2090, r = 200;
+  L.circle([lat, lon], { radius: r, color: '#00d4ff', fillColor: '#00d4ff', fillOpacity: 0.04, weight: 1.5 })
+    .addTo(State.map)
+    .bindPopup('<b style="color:#00d4ff">Geofence Zone</b><br>200m patrol perimeter');
+  apiPost('/geofence', { lat, lon, radius_m: r, name: 'Demo Zone', action: 'PATROL' });
+}
+
+// ── KEYBOARD DRIVE ────────────────────────────────────────────────
+function initKeyboard() {
+  const keyMap = { 'ArrowUp':'FORWARD', 'KeyW':'FORWARD', 'ArrowDown':'BACKWARD', 'KeyS':'BACKWARD',
+                   'ArrowLeft':'LEFT', 'KeyA':'LEFT', 'ArrowRight':'RIGHT', 'KeyD':'RIGHT',
+                   'Space':'HALT', 'KeyE':'PATROL' };
+  const dbMap = { 'FORWARD':'dbFwd', 'BACKWARD':'dbBack', 'LEFT':'dbLeft', 'RIGHT':'dbRight', 'HALT':'dbStop' };
+
+  document.addEventListener('keydown', e => {
+    if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+    const action = keyMap[e.code];
+    if (!action) return;
+    e.preventDefault();
+    cmd(action);
+    const db = document.getElementById(dbMap[action]);
+    if (db) db.classList.add('dactive');
+    setTimeout(() => { if(db) db.classList.remove('dactive'); }, 200);
+  });
+}
+
+// ── COMMANDS ──────────────────────────────────────────────────────
+async function cmd(action, nodeSelectId = 'driveNode') {
+  const sel    = document.getElementById(nodeSelectId);
+  const nodeId = sel?.value || State.selectedNode || 'MARKII-01';
+  try {
+    await apiPost(`/command/${nodeId}`, { command: action, source: 'dashboard' });
+    addLog('driveLog', `▶ ${action} → ${nodeId}`, 'ok');
+    log2sys(`CMD ${action} → ${nodeId}`, 'ok');
+  } catch(e) {
+    addLog('driveLog', `✘ ${action} failed: ${e.message}`, 'fire');
+  }
+}
+
+async function broadcastCmd(action) {
+  try {
+    await apiPost('/command/broadcast', { command: action });
+    log2sys(`BROADCAST ${action} → ALL`, 'fire');
+  } catch(e) { log2sys(`Broadcast failed: ${e.message}`, 'fire'); }
+}
+
+async function smartSuppress() {
+  let count = 0;
+  for (const [nid, n] of Object.entries(State.nodes)) {
+    if (n.fire_alert || (n.fire_confidence||0) > 0.5) {
+      await apiPost(`/command/${nid}`, { command: 'PUMP_ON', source: 'auto_suppress' });
+      count++;
+    }
+  }
+  log2sys(`Auto-suppress: PUMP_ON sent to ${count} node(s)`, count>0?'fire':'ok');
+}
+
+// ── NOZZLE ────────────────────────────────────────────────────────
+function updateNozzleUI(val) {
+  val = parseFloat(val);
+  const rot  = (val - 90);
+  const needle = document.getElementById('nozzleNeedle');
+  if (needle) needle.style.transform = `translateX(-50%) rotate(${rot}deg)`;
+  document.getElementById('nozzleVal').textContent = val + '°';
+  document.getElementById('nozzleSlider').value = val;
+}
+
+async function setNozzle(angle) {
+  updateNozzleUI(angle);
+  // Map to nozzle command
+  let cmdName = 'NOZZLE_CENTER';
+  if (angle < 30)  cmdName = 'NOZZLE_LEFT';
+  if (angle > 150) cmdName = 'NOZZLE_RIGHT';
+  try { await apiPost(`/command/${State.selectedNode||'MARKII-01'}`, { command: cmdName }); }
+  catch(e) {}
+}
+
+let sweepTimer = null;
+function startSweep() {
+  if (sweepTimer) return;
+  let a = 0, dir = 1;
+  sweepTimer = setInterval(() => {
+    a += dir * 5;
+    if (a >= 180 || a <= 0) dir *= -1;
+    updateNozzleUI(a);
+  }, 80);
+  log2sys('Nozzle auto-sweep ON','ok');
+}
+function stopSweep() {
+  clearInterval(sweepTimer); sweepTimer = null;
+  log2sys('Nozzle auto-sweep OFF','info');
+}
+
+// ── VOICE ─────────────────────────────────────────────────────────
+function toggleVoice() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) {
+    document.getElementById('voiceText').textContent = '❌ Browser does not support Web Speech API. Use Chrome.';
+    return;
+  }
+  if (State.voiceActive) {
+    State.recognition?.stop();
+    State.voiceActive = false;
+    document.getElementById('voiceBtn').classList.remove('recording');
+    document.getElementById('voiceText').textContent = 'Tap to start';
+    return;
+  }
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const r = new SpeechRec();
+  r.lang = 'en-IN'; r.continuous = false; r.interimResults = true;
+  r.onstart = () => {
+    State.voiceActive = true;
+    document.getElementById('voiceBtn').classList.add('recording');
+    document.getElementById('voiceText').textContent = '🎙 Listening…';
+  };
+  r.onresult = (e) => {
+    const t = Array.from(e.results).map(r=>r[0].transcript).join('');
+    document.getElementById('voiceText').textContent = '📝 ' + t;
+    if (e.results[e.results.length-1].isFinal) sendVoice(t);
+  };
+  r.onerror = (e) => {
+    document.getElementById('voiceText').textContent = '❌ ' + e.error;
+    State.voiceActive = false;
+    document.getElementById('voiceBtn').classList.remove('recording');
+  };
+  r.onend = () => {
+    State.voiceActive = false;
+    document.getElementById('voiceBtn').classList.remove('recording');
+  };
+  State.recognition = r;
+  r.start();
+}
+
+async function sendVoice(text) {
+  const nodeId = document.getElementById('voiceNode')?.value || State.selectedNode || 'MARKII-01';
+  try {
+    const res = await apiPost('/voice/command', { text, node_id: nodeId });
+    document.getElementById('voiceResult').textContent = `✅ "${text}" → ${res.command}`;
+    addLog('voiceLog', `🎙 "${text}" → ${res.command}`, 'ok');
+    log2sys(`Voice: "${text}" → ${res.command}`, 'ok');
+  } catch(e) {
+    document.getElementById('voiceResult').textContent = `❌ ${e.message}`;
+    addLog('voiceLog', `❌ "${text}" failed`, 'fire');
+    // Offline NLP fallback
+    const local = nlpLocal(text);
+    if (local) {
+      document.getElementById('voiceResult').textContent = `✅ Local NLP: "${text}" → ${local}`;
+      addLog('voiceLog', `🔌 Offline: "${text}" → ${local}`, 'warn');
+    }
+  }
+}
+
+function nlpLocal(text) {
+  const t = text.toLowerCase();
+  const map = [
+    [['pump on','water on','suppress','put out'],      'PUMP_ON'],
+    [['pump off','water off','stop pump'],             'PUMP_OFF'],
+    [['stop','halt','freeze','emergency'],             'HALT'],
+    [['patrol','start','begin'],                       'PATROL'],
+    [['forward','advance','move'],                     'FORWARD'],
+    [['back','reverse'],                               'BACKWARD'],
+    [['left','turn left'],                             'LEFT'],
+    [['right','turn right'],                           'RIGHT'],
+    [['sos','help'],                                   'SOS'],
+    [['investigate','check','inspect'],                'INVESTIGATE'],
+    [['return','home','base'],                         'RETURN_TO_BASE'],
+  ];
+  for (const [phrases, cmd] of map) {
+    if (phrases.some(p => t.includes(p))) return cmd;
+  }
+  return null;
+}
+
+// ── SWARM ─────────────────────────────────────────────────────────
+async function launchSwarm() {
+  const type = document.getElementById('swarmType')?.value || 'SEARCH_AND_SUPPRESS';
+  const lat  = parseFloat(document.getElementById('swLat')?.value || '28.6139');
+  const lon  = parseFloat(document.getElementById('swLon')?.value || '77.2090');
+  try {
+    const res = await apiPost('/swarm/mission', { type, target_lat: lat, target_lon: lon });
+    log2sys(`🐝 Swarm mission ${res.mission_id} launched — ${type}`, 'ok');
+    document.getElementById('ledSwarm').className = 'led led-on-g';
+    setLed('ledSwarm', true, 'g');
+    loadSwarmMissions();
+  } catch(e) { log2sys('Swarm launch failed: '+e.message, 'fire'); }
+}
+
+async function loadSwarmMissions() {
+  try {
+    const res = await apiFetch('/swarm/missions');
+    const el = document.getElementById('swarmMissions');
+    if (!el) return;
+    el.innerHTML = '<div class="card-sub">Active Missions</div>' + (res.missions || []).map(m =>
+      `<div style="background:var(--ghost);border:1px solid var(--border);border-radius:6px;padding:8px;margin-bottom:5px;font-family:var(--mono);font-size:.68rem">
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--cyan)">#${m.mission_id}</span>
+          <span class="badge ${m.status==='ACTIVE'?'bd-fire':'bd-ok'}">${m.status}</span>
+        </div>
+        <div style="color:var(--txt3);margin-top:3px">${m.type} · ${(m.nodes||[]).length} robots</div>
+        <button class="btn btn-danger btn-xs" style="margin-top:5px" onclick="abortMission('${m.mission_id}')">Abort</button>
+      </div>`
+    ).join('');
+
+    const nodesEl = document.getElementById('swarmNodes');
+    if (nodesEl) {
+      const latest = (res.missions || []).find(m=>m.status==='ACTIVE');
+      nodesEl.innerHTML = latest ? Object.entries(latest.assignments||{}).map(([nid,role])=>
+        `<div class="swarm-node"><span style="font-family:var(--mono);font-size:.7rem;color:var(--txt)">${nid}</span><span class="swarm-role role-${role}">${role}</span></div>`
+      ).join('') : '<div style="color:var(--txt3);font-size:.72rem;font-family:var(--mono)">No active mission.</div>';
+    }
+  } catch(e) {}
+}
+
+async function abortMission(id) {
+  try { await apiPost(`/swarm/mission/${id}/abort`, {}); loadSwarmMissions(); }
+  catch(e) {}
+}
+
+// ── SPREAD SIMULATION ─────────────────────────────────────────────
+async function calcSpread() {
+  const body = {
+    temperature:  parseFloat(document.getElementById('spT')?.value || 35),
+    humidity:     parseFloat(document.getElementById('spH')?.value || 30),
+    wind_kmh:     parseFloat(document.getElementById('spW')?.value || 15),
+    slope_deg:    parseFloat(document.getElementById('spSlope')?.value || 5),
+    fuel_moisture:parseFloat(document.getElementById('spF')?.value || 12),
+  };
+  try {
+    const r = await apiPost('/fire/spread', body);
+    const el = document.getElementById('spreadOut');
+    el.innerHTML = `
+    <div style="font-family:var(--mono);font-size:.7rem;margin-bottom:8px">
+      <span style="color:var(--fire);font-weight:700">Rate: ${r.spread_rate_m_per_min} m/min</span>
+      &nbsp;|&nbsp; 30-min radius: <b style="color:var(--amber)">${r.spread_radius_30min_m}m</b>
+      &nbsp;|&nbsp; Evac time: <b style="color:var(--red)">${r.evacuation_time_min} min</b>
+    </div>
+    ${(r.predictions||[]).map(p=>`
+      <div class="pred-bar">
+        <span class="pred-bar-label">${p.minutes}min</span>
+        <div class="pred-bar-track">
+          <div class="pred-bar-fill" style="width:${Math.min(100,p.radius_m/1000*100)}%;background:${p.radius_m>200?'var(--fire)':p.radius_m>100?'var(--amber)':'var(--green)'}">
+            ${p.radius_m}m
+          </div>
+        </div>
+        <span style="width:50px;text-align:right;font-size:.62rem">${p.area_m2.toFixed(0)}m²</span>
+      </div>`
+    ).join('')}`;
+  } catch(e) {
+    document.getElementById('spreadOut').innerHTML = `<div style="color:var(--red);font-size:.72rem">${e.message}</div>`;
+  }
+}
+
+// ── PREDICTIONS ───────────────────────────────────────────────────
+async function loadPredictions() {
+  try {
+    const res = await apiFetch('/intel/predict/all');
+    const el  = document.getElementById('predList');
+    if (!el) return;
+    if (!res.predictions?.length) { el.innerHTML='<span style="color:var(--txt3)">No predictions (no nodes online)</span>'; return; }
+    el.innerHTML = res.predictions.map(p => {
+      const rate = p.spread_rate;
+      const rateClr = rate>5?'var(--fire)':rate>2?'var(--amber)':'var(--green)';
+      return `
+      <div style="background:var(--ghost);border:1px solid var(--border);border-radius:7px;padding:10px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <span style="font-family:var(--head);font-size:.8rem;color:var(--cyan)">${p.node_id}</span>
+          <span style="font-family:var(--mono);font-size:.7rem;color:${rateClr}">🔥 ${rate} m/min | 💨 ${p.wind_kmh} km/h</span>
+        </div>
+        ${(p.predictions||[]).map(pred => `
+          <div class="pred-bar">
+            <span class="pred-bar-label">${pred.minutes}min</span>
+            <div class="pred-bar-track">
+              <div class="pred-bar-fill" style="width:${Math.min(100,pred.radius_m/500*100)}%;background:${pred.risk==='CRITICAL'?'var(--fire)':pred.risk==='HIGH'?'var(--amber)':'var(--green)'}">
+                ${pred.radius_m}m
+              </div>
+            </div>
+            <span style="width:52px;text-align:right;font-size:.6rem;color:var(--txt3)">evac ${pred.evac_min}min</span>
+          </div>`).join('')}
+      </div>`;
+    }).join('');
+  } catch(e) { document.getElementById('predList').innerHTML = `<span style="color:var(--red)">${e.message}</span>`; }
+}
+
+async function loadRiskAll() {
+  try {
+    const res = await apiFetch('/intel/risk/all');
+    const el  = document.getElementById('riskList');
+    if (!el) return;
+    el.innerHTML = (res.risks||[]).map(r =>
+      `<div class="li ${r.risk_level==='CRITICAL'?'fire':r.risk_level==='HIGH'?'warn':'ok'}">
+        <span style="color:var(--cyan)">${r.node_id}</span>
+        &nbsp; Risk: <b style="color:${r.risk_level==='CRITICAL'?'var(--fire)':r.risk_level==='HIGH'?'var(--amber)':'var(--green)'}">${r.risk_score} — ${r.risk_level}</b>
+        &nbsp; ${r.recommendation}
+      </div>`
+    ).join('');
+  } catch(e) { document.getElementById('riskList').innerHTML = `<span style="color:var(--red)">${e.message}</span>`; }
+}
+
+async function genInsight() {
+  document.getElementById('insightText').value = '⏳ Generating…';
+  try {
+    const res = await apiPost('/intel/insight', {});
+    document.getElementById('insightText').value = res.insight;
+    document.getElementById('insightSrc').textContent = 'Source: ' + res.source;
+  } catch(e) { document.getElementById('insightText').value = 'Error: ' + e.message; }
+}
+
+// ── INCIDENTS ─────────────────────────────────────────────────────
+async function loadIncidents() {
+  const status = document.getElementById('incFilter')?.value || '';
+  const path   = '/incidents' + (status ? `?status=${status}` : '');
+  try {
+    const res = await apiFetch(path);
+    const el  = document.getElementById('incidentList');
+    el.innerHTML = (res.incidents||[]).length === 0 ?
+      '<div class="li ok">✅ No incidents.</div>' :
+      (res.incidents||[]).map(inc => {
+        const sevClr = inc.severity==='critical'?'var(--fire)':inc.severity==='high'?'var(--red)':'var(--amber)';
+        return `<div class="li ${inc.severity==='critical'?'fire':'warn'}" style="display:flex;align-items:flex-start;gap:8px">
+          <span class="inc-sev-dot" style="background:${sevClr};margin-top:3px;flex-shrink:0"></span>
+          <div style="flex:1">
+            <div style="display:flex;justify-content:space-between">
+              <b style="color:var(--cyan)">#${inc.incident_id}</b>
+              <span class="badge ${inc.status==='ACTIVE'?'bd-fire':'bd-ok'}">${inc.status}</span>
+            </div>
+            <div>${inc.type} · ${inc.node_id} · ${inc.description?.substring(0,80)}</div>
+            <div style="color:var(--txt3);font-size:.6rem;margin-top:2px">${inc.timestamp?.substring(0,19)}</div>
+          </div>
+          ${inc.status==='ACTIVE' ? `<button class="btn btn-green btn-xs" onclick="resolveIncident('${inc.incident_id}')">✓ Resolve</button>` : ''}
+        </div>`;
+      }).join('');
+  } catch(e) { document.getElementById('incidentList').innerHTML = `<span style="color:var(--red)">${e.message}</span>`; }
+}
+
+async function resolveIncident(id) {
+  try { await apiPost(`/incidents/${id}/resolve`, {}); loadIncidents(); log2sys(`Incident ${id} resolved`, 'ok'); }
+  catch(e) { log2sys('Resolve failed: '+e.message, 'fire'); }
+}
+
+async function exportReport() {
+  const res = await apiFetch('/export/incident_report');
+  const blob = new Blob([JSON.stringify(res, null, 2)], { type: 'application/json' });
+  const a    = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: 'trinetra_incident_report.json' });
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ── ALERTS ────────────────────────────────────────────────────────
+async function loadAlerts() {
+  const limit = document.getElementById('alertLimit')?.value || 50;
+  try {
+    const res = await apiFetch(`/alerts?limit=${limit}`);
+    const el  = document.getElementById('alertList');
+    el.innerHTML = (res.alerts||[]).map(a => {
+      const delivered = [a.sms_sent&&'SMS', a.discord_sent&&'Discord', a.email_sent&&'Email', a.telegram_sent&&'Telegram'].filter(Boolean).join(' · ');
+      return `<div class="li ${a.severity==='critical'?'fire':a.severity==='high'?'warn':'info'}">
+        <div style="display:flex;justify-content:space-between">
+          <b style="color:var(--cyan)">${a.alert_type}</b>
+          <span class="badge ${a.severity==='critical'?'bd-fire':'bd-warn'}">${a.severity}</span>
+        </div>
+        <div>${a.message?.substring(0,120)}</div>
+        <div style="color:var(--txt3);font-size:.6rem;margin-top:2px">${a.timestamp?.substring(0,19)} · ${a.node_id} ${delivered?'· '+delivered:''}</div>
+      </div>`;
+    }).join('') || '<div class="li ok">No alerts.</div>';
+  } catch(e) { document.getElementById('alertList').innerHTML=`<span style="color:var(--red)">${e.message}</span>`; }
+}
+
+// ── NODES ─────────────────────────────────────────────────────────
+async function loadNodes() {
+  try {
+    const res = await apiFetch('/nodes');
+    const el  = document.getElementById('fleetList');
+    el.innerHTML = (res.nodes||[]).map(n => `
+      <div class="swarm-node" onclick="loadNodeAnalytics('${n.node_id}')">
+        <div>
+          <div style="font-family:var(--head);font-size:.75rem;color:var(--cyan)">${n.node_id}</div>
+          <div style="font-size:.65rem;color:var(--txt3);font-family:var(--mono)">${n.city||'?'} · FW: ${n.firmware_ver||'—'} · Up: ${Math.round((n.uptime_s||0)/60)}min</div>
+        </div>
+        <span class="badge ${n.status==='ONLINE'?'bd-ok':'bd-off'}">${n.status}</span>
+      </div>`
+    ).join('') || '<span style="color:var(--txt3)">No nodes.</span>';
+  } catch(e) {}
+}
+
+async function loadNodeAnalytics(nodeId) {
+  try {
+    const hist = await apiFetch(`/history/${nodeId}?limit=100`);
+    const el = document.getElementById('nodeAnalytics');
+    const readings = hist.readings || [];
+    if (!readings.length) { el.innerHTML = '<span style="color:var(--txt3)">No history data.</span>'; return; }
+    const keys = ['temperature','smoke_level','fire_confidence','lidar_dist_mm'];
+    const s = {};
+    keys.forEach(k => {
+      const vals = readings.map(r => r[k]).filter(v => v != null && !isNaN(v));
+      if (vals.length) s[k] = { min: Math.min(...vals), max: Math.max(...vals), avg: vals.reduce((a,b)=>a+b,0)/vals.length };
+    });
+    el.innerHTML = `
+    <div style="font-family:var(--head);font-size:.75rem;color:var(--cyan);margin-bottom:8px">${nodeId} — Analytics (last ${readings.length} readings)</div>
+    <div class="g2" style="gap:6px">
+      ${keys.map(k => s[k] ? `
+      <div class="sitem">
+        <div class="sl">${k.replace(/_/g,' ')}</div>
+        <div style="font-size:.62rem;color:var(--txt2);font-family:var(--mono)">
+          ↓ ${s[k].min.toFixed(1)} &nbsp; ↑ ${s[k].max.toFixed(1)} &nbsp; ⊘ ${s[k].avg.toFixed(1)}
+        </div>
+      </div>`:``).join('')}
+    </div>`;
+  } catch(e) { document.getElementById('nodeAnalytics').innerHTML = `<span style="color:var(--red)">${e.message}</span>`; }
+}
+
+// ── BATTERY PANEL ─────────────────────────────────────────────────
+function updateBatteryPanel(n) {
+  const pct = Math.round(n.battery_pct || 80);
+  const battFill = document.getElementById('battFill');
+  const battPct  = document.getElementById('battPct');
+  const battAlerts = document.getElementById('battAlerts');
+  const battV = document.getElementById('battV');
+  const battRT = document.getElementById('battRT');
+  if (battFill) battFill.style.width = pct + '%';
+  if (battFill) battFill.style.background = pct<20?'var(--red)':pct<40?'var(--amber)':'var(--green)';
+  if (battPct)  battPct.textContent = pct + '%';
+  if (battV)    battV.textContent = (n.battery_volt > 0 ? n.battery_volt.toFixed(1) : (n.battery_pct/100*12.6).toFixed(1)) + 'V';
+  // Estimate runtime (3000mAh / estimated draw)
+  const draw_mA = n.pump_active ? 3800 : n.robot_state==='PATROL' ? 1800 : 2500;
+  const rt_h = (3000 * pct/100) / draw_mA;
+  if (battRT) battRT.textContent = rt_h < 1 ? Math.round(rt_h*60) + 'm' : rt_h.toFixed(1) + 'h';
+  if (battAlerts) {
+    if (pct < 15) battAlerts.innerHTML = '<span style="color:var(--red)">🚨 CRITICAL: Battery below 15%. RTB immediately!</span>';
+    else if (pct < 30) battAlerts.innerHTML = '<span style="color:var(--amber)">⚠️ Battery LOW — plan return to base soon.</span>';
+    else battAlerts.innerHTML = '<span style="color:var(--green)">✅ Battery nominal</span>';
+  }
+}
+
+// ── FIRMWARE GENERATOR ────────────────────────────────────────────
+function updateFirmwarePreview() {
+  const ssid = document.getElementById('fwSSID')?.value || 'YourWiFi';
+  const pass = document.getElementById('fwPASS')?.value || 'YourPassword';
+  const url  = document.getElementById('fwURL')?.value  || 'http://192.168.1.100:5000/api';
+  const nid  = document.getElementById('fwNID')?.value  || 'MARKII-01';
+  const lat  = document.getElementById('fwLAT')?.value  || '28.6139';
+  const lon  = document.getElementById('fwLON')?.value  || '77.2090';
+  const intv = document.getElementById('fwINT')?.value  || '2000';
+  const thr  = document.getElementById('fwTHR')?.value  || '65';
+
+  const fw = `// TRINETRA AEGIS III — ESP32-S3 Main Firmware
+// IIT Kanpur Hackathon Edition — Auto-Generated
+// ════════════════════════════════════════════════
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+#include <DHT.h>
+#include <Wire.h>
+#include <Adafruit_VL53L0X.h>
+#include <ESP32Servo.h>
+#include <Adafruit_NeoPixel.h>
+
+// ── WiFi & API ──────────────────────────────────────
+const char* SSID         = "${ssid}";
+const char* PASS         = "${pass}";
+const char* SERVER_URL   = "${url}/sensor";
+const char* NODE_ID      = "${nid}";
+const float GPS_LAT      = ${lat};
+const float GPS_LON      = ${lon};
+const char* CITY         = "Delhi";
+const int   REPORT_MS    = ${intv};
+const float FIRE_THRESH  = ${(parseFloat(thr) / 100).toFixed(2)}f;
+
+// ── GPIO Pins (ESP32-S3 DevKitC) ──────────────────
+#define DHT_PIN    4      // DHT11 Data
+#define MQ2_AO     7      // MQ2 Analog (ADC1)
+#define MQ2_DO     6      // MQ2 Digital
+#define FLAME_PIN  5      // IR Flame (Active LOW)
+#define PUMP_PIN   15     // MOSFET Gate
+#define SERVO_PIN  16     // SG90 Servo
+#define BUZZ_PIN   17     // Piezo Buzzer
+#define NEO_PIN    48     // NeoPixel
+#define STBY_PIN   38     // TB6612FNG STBY
+#define AIN1       39     // Left motor dir A
+#define AIN2       40     // Left motor dir B
+#define BIN1       41     // Right motor dir A
+#define BIN2       42     // Right motor dir B
+#define PWMA       45     // Left motor PWM
+#define PWMB       46     // Right motor PWM
+#define SDA_PIN    21
+#define SCL_PIN    47
+
+// ── Objects ────────────────────────────────────────
+DHT             dht(DHT_PIN, DHT11);
+Adafruit_VL53L0X lidar;
+Servo           nozzle;
+Adafruit_NeoPixel neo(1, NEO_PIN, NEO_GRB + NEO_KHZ800);
+
+// ── State ──────────────────────────────────────────
+float   kalman_est = 0, kalman_err = 0.1;
+String  robot_state = "CALIBRATE";
+bool    pump_on = false;
+int     nozzle_angle = 90;
+long    uptime_start;
+
+// ── Kalman Filter ──────────────────────────────────
+float kalman(float measurement) {
+  const float Q = 0.001, R = 0.1;
+  float kg = kalman_err / (kalman_err + R);
+  kalman_est = kalman_est + kg * (measurement - kalman_est);
+  kalman_err = (1 - kg) * kalman_err + abs(kalman_est) * Q;
+  return kalman_est;
+}
+
+// ── Motor Control ──────────────────────────────────
+void driveMotors(int lA,int lB,int rA,int rB,int spd){
+  analogWrite(PWMA,spd); analogWrite(PWMB,spd);
+  digitalWrite(AIN1,lA); digitalWrite(AIN2,lB);
+  digitalWrite(BIN1,rA); digitalWrite(BIN2,rB);
+}
+void forward()  { driveMotors(1,0,1,0,200); }
+void backward() { driveMotors(0,1,0,1,180); }
+void turnLeft() { driveMotors(0,1,1,0,180); }
+void turnRight(){ driveMotors(1,0,0,1,180); }
+void halt()     { driveMotors(0,0,0,0,0); }
+
+void setup() {
+  Serial.begin(115200);
+  Wire.begin(SDA_PIN, SCL_PIN);
+
+  pinMode(MQ2_DO, INPUT); pinMode(FLAME_PIN, INPUT_PULLUP);
+  pinMode(PUMP_PIN, OUTPUT); pinMode(BUZZ_PIN, OUTPUT);
+  pinMode(STBY_PIN, OUTPUT); digitalWrite(STBY_PIN, HIGH);
+  pinMode(AIN1,OUTPUT); pinMode(AIN2,OUTPUT);
+  pinMode(BIN1,OUTPUT); pinMode(BIN2,OUTPUT);
+
+  dht.begin();
+  nozzle.attach(SERVO_PIN);
+  nozzle.write(90);
+  neo.begin(); neo.setPixelColor(0, neo.Color(0,0,255)); neo.show();
+
+  if (!lidar.begin()) Serial.println("VL53L0X not found!");
+
+  WiFi.begin(SSID, PASS);
+  neo.setPixelColor(0, neo.Color(255,100,0)); neo.show();
+  while (WiFi.status() != WL_CONNECTED) { delay(500); Serial.print("."); }
+  neo.setPixelColor(0, neo.Color(0,255,0)); neo.show();
+  Serial.println("\\n✅ WiFi OK: " + WiFi.localIP().toString());
+
+  uptime_start = millis();
+  robot_state = "PATROL";
+}
+
+void loop() {
+  float temp = dht.readTemperature();
+  float hum  = dht.readHumidity();
+  int smoke  = analogRead(MQ2_AO);
+  bool mq2   = digitalRead(MQ2_DO) == LOW;
+  bool flame = digitalRead(FLAME_PIN) == LOW;
+
+  VL53L0X_RangingMeasurementData_t measure;
+  lidar.rangingTest(&measure, false);
+  int dist_mm = (measure.RangeStatus != 4) ? measure.RangeMilliMeter : 8000;
+
+  // Kalman fusion
+  float raw_conf = (flame?0.45f:0) + (mq2?0.20f:0) +
+                   (smoke/4095.0f*0.20f) +
+                   (max(0.0f,(temp-25)/75.0f)*0.10f);
+  float confidence = kalman(raw_conf);
+  bool  fire_alert = confidence >= FIRE_THRESH;
+
+  // State machine
+  if (fire_alert && robot_state == "PATROL") {
+    robot_state = "SUPPRESS";
+    pump_on = true;
+    digitalWrite(PUMP_PIN, HIGH);
+    tone(BUZZ_PIN, 1000, 3000);
+    neo.setPixelColor(0, neo.Color(255,0,0)); neo.show();
+  } else if (!fire_alert && robot_state == "SUPPRESS") {
+    robot_state = "PATROL";
+    pump_on = false;
+    digitalWrite(PUMP_PIN, LOW);
+    neo.setPixelColor(0, neo.Color(0,255,0)); neo.show();
+  }
+
+  // Obstacle avoidance
+  if (dist_mm < 250 && robot_state == "PATROL") {
+    halt(); delay(300); backward(); delay(500); turnLeft(); delay(400);
+  }
+
+  // POST to API
+  static long lastPost = 0;
+  if (millis() - lastPost > REPORT_MS) {
+    lastPost = millis();
+    HTTPClient http;
+    http.begin(SERVER_URL);
+    http.addHeader("Content-Type","application/json");
+    StaticJsonDocument<512> doc;
+    doc["node_id"]        = NODE_ID;
+    doc["temperature"]    = temp;
+    doc["humidity"]       = hum;
+    doc["smoke_level"]    = smoke;
+    doc["mq2_alert"]      = mq2;
+    doc["flame"]          = flame;
+    doc["fire_alert"]     = fire_alert;
+    doc["fire_confidence"]= confidence;
+    doc["pump_active"]    = pump_on;
+    doc["lidar_dist_mm"]  = dist_mm;
+    doc["nozzle_angle"]   = nozzle_angle;
+    doc["robot_state"]    = robot_state;
+    doc["rssi"]           = WiFi.RSSI();
+    doc["latitude"]       = GPS_LAT;
+    doc["longitude"]      = GPS_LON;
+    doc["city"]           = CITY;
+    doc["uptime_s"]       = (millis()-uptime_start)/1000;
+    doc["firmware_ver"]   = "MkIII-2.0.0";
+    String body; serializeJson(doc, body);
+    int code = http.POST(body);
+    if (code == 200) {
+      String resp = http.getString();
+      StaticJsonDocument<256> r;
+      deserializeJson(r, resp);
+      if (r.containsKey("command")) execCmd(r["command"].as<String>());
+    }
+    http.end();
+  }
+  delay(50);
+}
+
+void execCmd(String c) {
+  if (c=="PUMP_ON")  { pump_on=true;  digitalWrite(PUMP_PIN,HIGH); robot_state="SUPPRESS"; }
+  if (c=="PUMP_OFF") { pump_on=false; digitalWrite(PUMP_PIN,LOW);  robot_state="PATROL"; }
+  if (c=="HALT")     { halt(); robot_state="HALT"; }
+  if (c=="PATROL")   { robot_state="PATROL"; }
+  if (c=="FORWARD")  { forward(); delay(300); halt(); }
+  if (c=="BACKWARD") { backward(); delay(300); halt(); }
+  if (c=="LEFT")     { turnLeft(); delay(300); halt(); }
+  if (c=="RIGHT")    { turnRight(); delay(300); halt(); }
+  if (c=="NOZZLE_LEFT")   { nozzle_angle=max(0,nozzle_angle-20); nozzle.write(nozzle_angle); }
+  if (c=="NOZZLE_RIGHT")  { nozzle_angle=min(180,nozzle_angle+20); nozzle.write(nozzle_angle); }
+  if (c=="NOZZLE_CENTER") { nozzle_angle=90; nozzle.write(90); }
+  if (c=="REBOOT") ESP.restart();
+  if (c=="CALIBRATE") { robot_state="CALIBRATE"; kalman_est=0; kalman_err=0.1; }
+  if (c=="SOS") { for(int i=0;i<6;i++){tone(BUZZ_PIN,2000,200);delay(400);} }
+}`;
+
+  const el = document.getElementById('fwPreview');
+  if (el) el.value = fw;
+}
+
+function downloadFirmware() {
+  updateFirmwarePreview();
+  const txt = document.getElementById('fwPreview')?.value;
+  const nid = document.getElementById('fwNID')?.value || 'MARKII-01';
+  const a = Object.assign(document.createElement('a'), { href: 'data:text/plain;charset=utf-8,'+encodeURIComponent(txt), download: `trinetra_mkiii_${nid}.ino` });
+  a.click();
+}
+
+function downloadCAM() {
+  const ssid = document.getElementById('fwSSID')?.value || 'WiFi';
+  const pass = document.getElementById('fwPASS')?.value || 'pass';
+  const url  = document.getElementById('fwURL')?.value  || 'http://192.168.1.100:5000/api';
+  const nid  = document.getElementById('fwNID')?.value  || 'MARKII-01';
+  const cam = `// TRINETRA AEGIS III — ESP32-CAM Firmware
+#include "esp_camera.h"
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <base64.h>
+
+const char* SSID = "${ssid}";
+const char* PASS = "${pass}";
+const char* API  = "${url}/video/frame";
+const char* NODE_ID = "${nid}";
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.begin(SSID, PASS);
+  camera_config_t config;
+  config.ledc_channel = LEDC_CHANNEL_0; config.ledc_timer = LEDC_TIMER_0;
+  config.pin_d0=5; config.pin_d1=18; config.pin_d2=19; config.pin_d3=21;
+  config.pin_d4=36; config.pin_d5=39; config.pin_d6=34; config.pin_d7=35;
+  config.pin_xclk=0; config.pin_pclk=22; config.pin_vsync=25; config.pin_href=23;
+  config.pin_sscb_sda=26; config.pin_sscb_scl=27; config.pin_pwdn=32; config.pin_reset=-1;
+  config.xclk_freq_hz=20000000; config.pixel_format=PIXFORMAT_JPEG;
+  config.frame_size=FRAMESIZE_QVGA; config.jpeg_quality=12; config.fb_count=1;
+  esp_camera_init(&config);
+  while(WiFi.status()!=WL_CONNECTED) { delay(500); }
+}
+
+void loop() {
+  camera_fb_t* fb = esp_camera_fb_get();
+  if (!fb) { delay(1000); return; }
+  String b64 = base64::encode(fb->buf, fb->len);
+  esp_camera_fb_return(fb);
+  HTTPClient http; http.begin(API);
+  http.addHeader("Content-Type","application/json");
+  String body = "{\\"node_id\\":\\""+String(NODE_ID)+"\\",\\"frame\\":\\"data:image/jpeg;base64,"+b64+"\\",\\"confidence\\":0.4}";
+  http.POST(body); http.end();
+  delay(1000);
+}`;
+  const a = Object.assign(document.createElement('a'), { href: 'data:text/plain;charset=utf-8,'+encodeURIComponent(cam), download: `trinetra_cam_${nid}.ino` });
+  a.click();
+}
+
+// ── TERMINAL ──────────────────────────────────────────────────────
+async function handleTerm(e) {
+  const input = document.getElementById('termInput');
+  if (e.key === 'ArrowUp') {
+    if (State.termIdx < State.termHistory.length-1) State.termIdx++;
+    input.value = State.termHistory[State.termHistory.length - 1 - State.termIdx] || '';
+    return;
+  }
+  if (e.key === 'ArrowDown') {
+    if (State.termIdx > 0) State.termIdx--;
+    input.value = State.termHistory[State.termHistory.length - 1 - State.termIdx] || '';
+    return;
+  }
+  if (e.key !== 'Enter') return;
+  const raw = input.value.trim();
+  if (!raw) return;
+  State.termHistory.push(raw); State.termIdx = -1;
+  termPrint(`<span class="t-prompt">aegis@mkiii:~$ </span><span class="t-cmd">${raw}</span>`);
+  input.value = '';
+  await execTerm(raw);
+  // Re-add prompt
+  addTermPrompt();
+}
+
+function addTermPrompt() {
+  const t  = document.getElementById('terminal');
+  const pr = t.querySelector('.term-in') ? null : document.createElement('div');
+  if (pr) {
+    pr.innerHTML = `<span class="t-prompt">aegis@mkiii:~$ </span><input class="term-in" id="termInput" type="text" autocomplete="off" placeholder="command…" onkeydown="handleTerm(event)"/>`;
+    t.appendChild(pr);
+  }
+  document.getElementById('termInput')?.focus();
+  t.scrollTop = t.scrollHeight;
+}
+
+function termPrint(html, cls='t-ok') {
+  const t = document.getElementById('terminal');
+  const d = document.createElement('div');
+  if (html.includes('<')) d.innerHTML = html;
+  else { d.className = cls; d.textContent = html; }
+  // Insert before prompt line
+  const prompt = t.querySelector(':last-child');
+  t.insertBefore(d, prompt);
+  t.scrollTop = t.scrollHeight;
+}
+
+async function execTerm(cmd) {
+  const parts = cmd.trim().split(/\s+/);
+  const verb  = parts[0].toLowerCase();
+  try {
+    if (verb === 'help') {
+      termPrint('Available: status, nodes, health, summary, alerts [n], risk, predict, insight, incidents, cmd <CMD>, broadcast <CMD>, clear, export, audit', 't-info');
+    } else if (verb === 'status' || verb === 'summary') {
+      const r = await apiFetch('/summary');
+      termPrint(JSON.stringify(r, null, 2), 't-ok');
+    } else if (verb === 'nodes') {
+      const r = await apiFetch('/nodes');
+      r.nodes.forEach(n => termPrint(`${n.node_id} [${n.status}] 🌡${n.temperature}°C 💨${n.smoke_level} 🔥${Math.round((n.fire_confidence||0)*100)}% 📡${n.rssi}dBm`, 't-ok'));
+    } else if (verb === 'health') {
+      const r = await apiFetch('/health');
+      termPrint(JSON.stringify(r, null, 2), 't-ok');
+    } else if (verb === 'alerts') {
+      const lim = parseInt(parts[1]) || 10;
+      const r   = await apiFetch(`/alerts?limit=${lim}`);
+      r.alerts.forEach(a => termPrint(`[${a.timestamp?.substring(0,19)}] ${a.severity.toUpperCase()} — ${a.alert_type}: ${a.message?.substring(0,80)}`, a.severity==='critical'?'t-err':'t-info'));
+    } else if (verb === 'risk') {
+      const r = await apiFetch('/intel/risk/all');
+      r.risks.forEach(n => termPrint(`${n.node_id}: ${n.risk_score} [${n.risk_level}] — ${n.recommendation}`, n.risk_level==='CRITICAL'?'t-err':'t-ok'));
+    } else if (verb === 'predict') {
+      const r = await apiFetch('/intel/predict/all');
+      r.predictions.forEach(p => termPrint(`${p.node_id}: ${p.spread_rate}m/min · 30min→${p.predictions[2]?.radius_m}m`, 't-info'));
+    } else if (verb === 'insight') {
+      const r = await apiPost('/intel/insight', {});
+      termPrint(r.insight, 't-ok');
+    } else if (verb === 'incidents') {
+      const r = await apiFetch('/incidents?limit=10');
+      r.incidents.forEach(i => termPrint(`#${i.incident_id} [${i.status}] ${i.type} @ ${i.node_id} — ${i.description?.substring(0,60)}`, i.status==='ACTIVE'?'t-err':'t-ok'));
+    } else if (verb === 'audit') {
+      const r = await apiFetch('/audit');
+      r.audit.slice(0,10).forEach(a => termPrint(`[${a.timestamp?.substring(0,19)}] ${a.action} by ${a.actor} → ${a.target}`, 't-info'));
+    } else if (verb === 'cmd') {
+      const command = parts[1]?.toUpperCase();
+      const nodeId  = State.selectedNode || 'MARKII-01';
+      if (!command) { termPrint('Usage: cmd <COMMAND>', 't-err'); return; }
+      const r = await apiPost(`/command/${nodeId}`, { command, source: 'terminal' });
+      termPrint(`✓ ${command} queued for ${nodeId}`, 't-ok');
+    } else if (verb === 'broadcast') {
+      const command = parts[1]?.toUpperCase();
+      const r = await apiPost('/command/broadcast', { command });
+      termPrint(`✓ ${command} broadcast to: ${r.nodes.join(', ')}`, 't-ok');
+    } else if (verb === 'export') {
+      window.open(API() + '/export/csv');
+      termPrint('CSV export started.', 't-ok');
+    } else if (verb === 'clear') {
+      clearTerm();
+    } else {
+      termPrint(`Unknown command: ${verb}. Type 'help'.`, 't-err');
+    }
+  } catch(e) {
+    termPrint(`✘ ${e.message}`, 't-err');
+  }
+}
+
+function termCmd(cmd) {
+  const input = document.getElementById('termInput');
+  if (input) input.value = cmd;
+  handleTerm({ key:'Enter' });
+}
+
+function clearTerm() {
+  const t = document.getElementById('terminal');
+  t.innerHTML = `<div class="t-ok">Terminal cleared.</div><div><span class="t-prompt">aegis@mkiii:~$ </span><input class="term-in" id="termInput" type="text" autocomplete="off" placeholder="command…" onkeydown="handleTerm(event)"/></div>`;
+}
+
+// ── SSE STREAM ────────────────────────────────────────────────────
+function connectSSE() {
+  if (State.sse) { State.sse.close(); State.sse = null; }
+  try {
+    const url = API().replace(/\/api.*/, '') + '/api/stream';
+    const es = new EventSource(url);
+    let reconnectTimer = null;
+
+    es.addEventListener('connected', () => {
+      document.getElementById('sseLed')?.classList.replace('led-off','led-on-g') || (()=>{
+        const el = document.getElementById('sseLed'); if(el) el.className='led led-on-g';
+      })();
+      const sseStatus = document.getElementById('sseStatus');
+      if (sseStatus) sseStatus.textContent = 'Connected';
+      document.getElementById('ledSSE')?.setAttribute('class','led led-on-g');
+      log2sys('SSE stream connected', 'ok');
+      if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    });
+    es.addEventListener('telemetry', e => {
+      try {
+        const data = JSON.parse(e.data);
+        State.nodes[data.node_id] = { ...State.nodes[data.node_id], ...data };
+        miniLog(data.node_id + ': conf=' + Math.round((data.fire_confidence||0)*100) + '% lidar=' + data.lidar_dist_mm + 'mm T=' + (data.temperature||0).toFixed(1) + '°C');
+        // Update sidebar node cards in real-time
+        if (typeof updateSidebarNode === 'function') updateSidebarNode(data);
+        // Trigger fire banner if alert
+        if (data.fire_alert) {
+          const banner = document.getElementById('fireBanner');
+          if (banner) { banner.classList.add('show'); banner.textContent = `🔥 FIRE ALERT — NODE: ${data.node_id} — CONF: ${Math.round((data.fire_confidence||0)*100)}% — TEMP: ${(data.temperature||0).toFixed(1)}°C`; }
+        }
+      } catch(pe) {}
+    });
+    es.addEventListener('incident', e => {
+      try {
+        const inc = JSON.parse(e.data);
+        log2sys(`🚨 INC #${inc.incident_id} ${inc.type} @ ${inc.node_id}`, 'fire');
+      } catch(pe) {}
+    });
+    es.addEventListener('command', e => {
+      try {
+        const d = JSON.parse(e.data);
+        log2sys(`CMD ${d.command} → ${d.node_id}`, 'info');
+      } catch(pe) {}
+    });
+    es.addEventListener('node_offline', e => {
+      try {
+        const d = JSON.parse(e.data);
+        log2sys(`⚠️ NODE OFFLINE: ${d.node_id} (${d.age}s ago)`, 'fire');
+      } catch(pe) {}
+    });
+    es.onerror = () => {
+      const sseLed = document.getElementById('sseLed');
+      if (sseLed) sseLed.className = 'led led-off';
+      const sseStatus = document.getElementById('sseStatus');
+      if (sseStatus) sseStatus.textContent = 'Reconnecting…';
+      const ledSSE = document.getElementById('ledSSE');
+      if (ledSSE) ledSSE.className = 'led led-off';
+      // Auto-reconnect after 5s
+      if (!reconnectTimer) {
+        reconnectTimer = setTimeout(() => { reconnectTimer = null; connectSSE(); }, 5000);
+      }
+    };
+    State.sse = es;
+  } catch(e) {
+    log2sys('SSE connection failed: ' + e.message, 'fire');
+  }
+}
+
+// ── LOGGING ───────────────────────────────────────────────────────
+function log2sys(msg, type = 'info') {
+  const el = document.getElementById('sysLog');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = `li ${type}`;
+  d.textContent = `[${new Date().toLocaleTimeString('en-IN')}] ${msg}`;
+  el.prepend(d);
+  while (el.children.length > 60) el.removeChild(el.lastChild);
+}
+
+function miniLog(msg) {
+  const el = document.getElementById('miniLog');
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = 'li';
+  d.textContent = `${new Date().toLocaleTimeString('en-IN')} ${msg}`;
+  el.prepend(d);
+  while (el.children.length > 30) el.removeChild(el.lastChild);
+}
+
+function addLog(id, msg, type='ok') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const d = document.createElement('div');
+  d.className = `li ${type}`;
+  d.textContent = `[${new Date().toLocaleTimeString('en-IN')}] ${msg}`;
+  el.prepend(d);
+  while (el.children.length > 50) el.removeChild(el.lastChild);
+}
+
+// ── LISTEN FOR FIRMWARE PREVIEW CHANGES ──────────────────────────
+document.querySelectorAll('#fwSSID,#fwPASS,#fwURL,#fwNID,#fwLAT,#fwLON,#fwINT,#fwTHR').forEach(el => {
+  el?.addEventListener('input', updateFirmwarePreview);
+});
+
+// ── START ─────────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', boot);
+</script>
+</body>
+</html>
+</body>
+</html>

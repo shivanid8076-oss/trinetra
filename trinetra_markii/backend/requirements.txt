@@ -1,0 +1,75 @@
+# ═══════════════════════════════════════════════════════════════════════
+# TRINETRA AEGIS Mark III — Python Dependencies
+# Install with: pip install -r requirements.txt
+# ═══════════════════════════════════════════════════════════════════════
+
+# ── Core Web Framework ─────────────────────────────────────────────────
+flask>=3.0.0
+flask-cors>=4.0.0
+flask-socketio>=5.3.0
+werkzeug>=3.0.0
+
+# ── HTTP & Networking ──────────────────────────────────────────────────
+requests>=2.31.0
+urllib3>=2.0.0
+
+# ── Configuration ──────────────────────────────────────────────────────
+python-dotenv>=1.0.0
+
+# ── Data Processing ────────────────────────────────────────────────────
+numpy>=1.26.0
+pandas>=2.1.0
+scipy>=1.11.0
+
+# ── Computer Vision & AI ───────────────────────────────────────────────
+ultralytics>=8.0.0
+opencv-python>=4.8.0
+opencv-contrib-python>=4.8.0
+Pillow>=10.0.0
+torch>=2.1.0
+torchvision>=0.16.0
+
+# ── AI & NLP ───────────────────────────────────────────────────────────
+openai>=1.0.0
+transformers>=4.35.0
+# Linux edge devices (Raspberry Pi / Jetson style deployments)
+tflite-runtime>=2.14.0; platform_system == "Linux" and python_version < "3.12"
+# Windows fallback (optional, install manually only if needed):
+#   pip install tensorflow-cpu>=2.15.0
+
+# ── Alert & Notification Systems ───────────────────────────────────────
+twilio>=8.0.0
+paho-mqtt>=1.6.1
+
+# ── Serial Communication ───────────────────────────────────────────────
+pyserial>=3.5
+pyserial-asyncio>=0.6
+
+# ── Database & Caching ─────────────────────────────────────────────────
+sqlalchemy>=2.0.0
+redis>=5.0.0
+
+# ── Geospatial & Mapping ───────────────────────────────────────────────
+geopy>=2.4.0
+folium>=0.15.0
+shapely>=2.0.0
+
+# ── Data Visualization ─────────────────────────────────────────────────
+matplotlib>=3.8.0
+seaborn>=0.13.0
+plotly>=5.18.0
+
+# ── Utilities ──────────────────────────────────────────────────────────
+python-dateutil>=2.8.0
+pytz>=2023.3
+colorama>=0.4.6
+tqdm>=4.66.0
+
+# ── Testing & Development (Optional) ───────────────────────────────────
+pytest>=7.4.0
+black>=23.10.0
+flake8>=6.1.0
+
+# ── Performance & Monitoring ───────────────────────────────────────────
+psutil>=5.9.0
+memory-profiler>=0.61.0
